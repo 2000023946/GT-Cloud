@@ -1,32 +1,17 @@
-
 use crate::{
-    domain::job::Job,
     infrastructure::runtime::{
         states::runtime_state::RuntimeState,
-        stop_runtime::{
-            stop_runtime_os_adapter::StopRuntimeOsAdapter,
-            stop_runtime_telemetry::StopRuntimeTelemetry,
-        },
+        stop_runtime::stop_runtime_os_adapter::StopRuntimeOsAdapter,
     },
-    ports::{logger::Logger, metrics::Metrics},
 };
 
-pub struct StopRuntime<A: StopRuntimeOsAdapter, L: Logger, M: Metrics> {
-    pub(crate) telemetry: StopRuntimeTelemetry<L, M>,
+pub struct StopRuntime<A: StopRuntimeOsAdapter> {
     pub(crate) os_adapter: A,
 }
 
-impl<A: StopRuntimeOsAdapter, L: Logger, M: Metrics>
-    StopRuntime<A, L, M>
-{
-    pub fn new(
-        telemetry: StopRuntimeTelemetry<L, M>,
-        os_adapter: A,
-    ) -> Self {
-        Self {
-            telemetry,
-            os_adapter,
-        }
+impl<A: StopRuntimeOsAdapter> StopRuntime<A> {
+    pub fn new(os_adapter: A) -> Self {
+        Self { os_adapter }
     }
 
     pub fn stop(
@@ -38,26 +23,22 @@ impl<A: StopRuntimeOsAdapter, L: Logger, M: Metrics>
 
         // Request graceful termination.
         if self.send_signal(pid, libc::SIGTERM)? {
-            self.record_stop_success(&job_id, pid);
             return Ok(());
         }
 
         // Wait for graceful termination before forcing the process to stop.
         if self.wait_for_process_termination(pid, 2)? {
-            self.record_stop_success(&job_id, pid);
             return Ok(());
         }
 
         // Force termination if the process is still running.
         if self.send_signal(pid, libc::SIGKILL)? {
-            self.record_stop_success(&job_id, pid);
             return Ok(());
         }
 
         // Fail if the process remains alive after SIGKILL.
         self.confirm_process_termination(pid, 2)?;
 
-        self.record_stop_success(&job_id, pid);
         Ok(())
     }
 
@@ -68,31 +49,14 @@ impl<A: StopRuntimeOsAdapter, L: Logger, M: Metrics>
     ) -> Result<libc::pid_t, String> {
         let process = state
             .get_process(job_id)
-            .ok_or_else(|| format!("No process found for job {}", job_id));
+            .ok_or_else(|| format!("No process found for job {}", job_id))?;
 
-        let pid = match process {
-            Ok(process) => process.pid.ok_or_else(|| {
-                format!("No PID found for job {}", job_id)
-            }),
-            Err(error) => Err(error),
-        };
+        let pid = process
+            .pid
+            .ok_or_else(|| format!("No PID found for job {}", job_id))?;
 
-        let pid = match pid {
-            Ok(pid) => pid,
-            Err(error) => {
-                self.record_stop_failure(job_id, &error);
-                return Err(error);
-            }
-        };
-
-        match libc::pid_t::try_from(pid) {
-            Ok(pid) => Ok(pid),
-            Err(_) => {
-                let error = format!("Invalid PID for job {}", job_id);
-                self.record_stop_failure(job_id, &error);
-                Err(error)
-            }
-        }
+        libc::pid_t::try_from(pid)
+            .map_err(|_| format!("Invalid PID for job {}", job_id))
     }
 
     /// Sends a signal to the process.
@@ -183,23 +147,5 @@ impl<A: StopRuntimeOsAdapter, L: Logger, M: Metrics>
             )),
             Err(error) => Err(error),
         }
-    }
-
-    pub fn record_stop_success(
-        &self,
-        job_id: &str,
-        pid: libc::pid_t,
-    ) {
-        self.telemetry.log_stop_success(job_id, pid);
-        self.telemetry.record_stop_success();
-    }
-
-    pub fn record_stop_failure(
-        &self,
-        job_id: &str,
-        error: &str,
-    ) {
-        self.telemetry.log_stop_failure(job_id, error);
-        self.telemetry.record_stop_failure();
     }
 }

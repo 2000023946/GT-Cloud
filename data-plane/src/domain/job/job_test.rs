@@ -33,8 +33,6 @@ use super::*;
         // Default state
         assert!(matches!(job.status, JobStatus::Starting));
 
-        // Default network configuration
-        assert!(job.network.is_empty());
     }
 
     #[test]

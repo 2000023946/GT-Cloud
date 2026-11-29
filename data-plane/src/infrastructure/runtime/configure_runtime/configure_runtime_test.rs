@@ -1,30 +1,10 @@
+
 use crate::domain::app::App;
 use crate::domain::job::{Job, JobStatus};
-use crate::domain::network::NetworkRule;
 use crate::domain::resource::Resource;
 use crate::infrastructure::runtime::configure_runtime::configure_runtime::ConfigureRuntime;
 use crate::infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager;
 use crate::infrastructure::runtime::states::runtime_state::RuntimeState;
-use crate::observability::observability::Observability;
-use crate::ports::logger::Logger;
-use crate::ports::metrics::Metrics;
-use std::collections::HashMap;
-
-struct TestLogger;
-
-impl Logger for TestLogger {
-    fn info(&self, _message: &str, _fields: HashMap<String, String>) {}
-
-    fn error(&self, _message: &str, _fields: HashMap<String, String>) {}
-}
-
-struct TestMetrics;
-
-impl Metrics for TestMetrics {
-    fn increment(&self, _name: &str, _value: f64) {}
-
-    fn observe(&self, _name: &str, _value: f64) {}
-}
 
 fn make_manager() -> WorkingDirectoryManager {
     WorkingDirectoryManager {
@@ -32,13 +12,9 @@ fn make_manager() -> WorkingDirectoryManager {
     }
 }
 
-fn make_runtime() -> ConfigureRuntime<TestLogger, TestMetrics> {
+fn make_runtime() -> ConfigureRuntime {
     ConfigureRuntime {
         working_directory_manager: make_manager(),
-        observability: Observability {
-            logger: TestLogger,
-            metrics: TestMetrics,
-        },
     }
 }
 
@@ -57,7 +33,6 @@ fn make_job(command: &str) -> Job {
             cpu: 0.0,
             memory: 0.0,
         },
-        network: Vec::<NetworkRule>::new(),
     }
 }
 

@@ -1,4 +1,3 @@
-
 #[cfg(all(test, target_os = "linux"))]
 use super::create_process::create_process_with;
 
@@ -6,9 +5,6 @@ use super::create_process::create_process_with;
 use libc::{
     CLONE_NEWIPC, CLONE_NEWNS, CLONE_NEWPID, CLONE_NEWUSER, CLONE_NEWUTS, SIGCHLD,
 };
-
-#[cfg(all(test, target_os = "linux"))]
-use std::ffi::c_void;
 
 #[cfg(all(test, target_os = "linux"))]
 #[test]
@@ -42,7 +38,6 @@ fn create_process_with_returns_pid_on_success() {
 
             123 as libc::pid_t
         },
-        || panic!("failure callback should not run on success"),
     );
 
     assert!(called);
@@ -53,7 +48,6 @@ fn create_process_with_returns_pid_on_success() {
 #[test]
 fn create_process_with_returns_error_on_clone_failure() {
     let mut stack = vec![0_u8; 1024];
-    let mut failure_called = false;
 
     let result = create_process_with(
         &mut stack,
@@ -64,11 +58,7 @@ fn create_process_with_returns_error_on_clone_failure() {
 
             -1 as libc::pid_t
         },
-        || {
-            failure_called = true;
-        },
     );
 
-    assert!(failure_called);
     assert!(result.is_err());
 }

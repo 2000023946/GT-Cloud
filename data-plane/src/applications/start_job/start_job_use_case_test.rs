@@ -40,6 +40,10 @@ impl ICodeRepository for MockCodeRepository {
     fn create(&self, _code: Vec<u8>, _path: String) -> Result<(), String> {
         self.control.record("repository.create")
     }
+    
+    fn delete(&self, path: String) -> Result<(), String> {
+        todo!()
+    }
 }
 
 // Mock resource manager
@@ -87,9 +91,7 @@ impl Runtime for MockRuntimeManager {
         Ok(12345)
     }
 
-    fn monitor(&self, _job: &Job) -> Result<RuntimeStates, String> {
-        Err("Not implemented".to_string())
-    }
+
 
     fn stop(&self, _job: String) -> Result<(), String> {
         Err("Not implemented".to_string())
@@ -97,6 +99,10 @@ impl Runtime for MockRuntimeManager {
 
     fn cleanup(&self, _job: String) -> Result<(), String> {
         Err("Not implemented".to_string())
+    }
+    
+    fn get_jobs(&self) -> Result<Vec<String>, String> {
+        todo!()
     }
 }
 

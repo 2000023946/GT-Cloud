@@ -10,7 +10,15 @@ impl CodeRepository {
 
     pub fn create(&self, code: Vec<u8>, path: String) -> Result<(), String> {
         // save code file to disk on path
-        let _ = fs::write(path, code);
-        Ok(())
+        match fs::write(path, code) {
+            Ok(_) => {return Ok(())},
+            Err(error) => {return Err(error.to_string())}
+        }
+    }
+    pub fn delete(&self, path: String) -> Result<(), String> {
+        match fs::remove_dir_all(path).map_err(|e| e.to_string()) {
+            Ok(_) => {return Ok(())},
+            Err(error) => {return Err(error.to_string())}
+        }
     }
 }

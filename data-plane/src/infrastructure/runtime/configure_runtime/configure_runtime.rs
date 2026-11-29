@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 
 use crate::{
     domain::job::Job,
@@ -9,37 +8,21 @@ use crate::{
             runtime_state::RuntimeState,
         },
     },
-    observability::observability::Observability,
-    ports::{
-        logger::Logger,
-        metrics::Metrics,
-    },
 };
 
-pub struct ConfigureRuntime<L, M>
-where
-    L: Logger,
-    M: Metrics,
-{
+pub struct ConfigureRuntime {
     pub(crate) working_directory_manager: WorkingDirectoryManager,
-    pub(crate) observability: Observability<L, M>,
 }
 
-impl<L, M> ConfigureRuntime<L, M>
-where
-    L: Logger,
-    M: Metrics,
-{
+impl ConfigureRuntime {
     pub fn new(
         working_directory_manager: WorkingDirectoryManager,
-        observability: Observability<L, M>,
     ) -> Self {
         Self {
             working_directory_manager,
-            observability,
         }
     }
-    
+
     pub fn configure(
         &self,
         state: &RuntimeState,
@@ -54,27 +37,6 @@ where
             Some(program) => program.to_string(),
 
             None => {
-                let mut fields = HashMap::new();
-
-                fields.insert(
-                    "job_id".to_string(),
-                    job_id,
-                );
-
-                self.observability
-                    .logger
-                    .error(
-                        "Failed to configure runtime: empty command",
-                        fields,
-                    );
-
-                self.observability
-                    .metrics
-                    .increment(
-                        "runtime.configure.failure",
-                        1.0,
-                    );
-
                 return Err(
                     "Command cannot be empty".to_string()
                 );
@@ -90,7 +52,11 @@ where
             .working_directory_manager
             .create_directory(&job_id)
             .map_err(|error| {
-                format!("Failed to create working directory for job {}: {}", job_id, error)
+                format!(
+                    "Failed to create working directory for job {}: {}",
+                    job_id,
+                    error
+                )
             })?;
 
         let process_state = ProcessState {
@@ -102,30 +68,9 @@ where
         };
 
         state.add_process(
-            job_id.clone(),
+            job_id,
             process_state,
         );
-
-        let mut fields = HashMap::new();
-
-        fields.insert(
-            "job_id".to_string(),
-            job_id,
-        );
-
-        self.observability
-            .logger
-            .info(
-                "Runtime configured job",
-                fields,
-            );
-
-        self.observability
-            .metrics
-            .increment(
-                "runtime.configure.success",
-                1.0,
-            );
 
         Ok(())
     }

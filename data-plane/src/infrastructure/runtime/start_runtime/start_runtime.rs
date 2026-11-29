@@ -2,11 +2,6 @@
 use crate::{
     domain::job::Job,
     infrastructure::runtime::states::runtime_state::RuntimeState,
-    observability::observability::Observability,
-    ports::{
-        logger::Logger,
-        metrics::Metrics,
-    },
 };
 
 #[cfg(target_os = "linux")]
@@ -14,30 +9,15 @@ use crate::infrastructure::runtime::start_runtime::helpers::{
     create_child_process::create_child_process,
     create_child_stack::create_child_stack,
     create_process::create_process,
-    record_success::record_success,
 };
 
-pub struct StartRuntime<L, M>
-where
-    L: Logger,
-    M: Metrics,
-{
-    pub(crate) observability: Observability<L, M>,
-}
+pub struct StartRuntime;
 
-impl<L, M> StartRuntime<L, M>
-where
-    L: Logger,
-    M: Metrics,
-{
-    pub fn new(
-        observability: Observability<L, M>,
-    ) -> Self {
-        Self {
-            observability,
-        }
+impl StartRuntime {
+    pub fn new() -> Self {
+        Self
     }
-    
+
     pub fn start(
         &self,
         state: &RuntimeState,
@@ -55,8 +35,7 @@ where
                     )
                 })?;
 
-            let context =
-                create_child_process(process_state);
+            let context = create_child_process(process_state);
 
             // Store the stack in RuntimeState so its memory
             // remains owned after this method returns.
@@ -72,7 +51,6 @@ where
                 &job_id,
                 |stack| {
                     create_process(
-                        &self.observability,
                         stack,
                         context,
                     )
@@ -84,12 +62,6 @@ where
                 child_pid,
             )?;
 
-            record_success(
-                &self.observability,
-                &job_id,
-                child_pid,
-            );
-
             Ok(())
         }
 
@@ -97,11 +69,6 @@ where
         {
             let _ = state;
             let _ = job;
-
-            self.observability.metrics.increment(
-                "runtime.start.failure",
-                1.0,
-            );
 
             Err(
                 "Runtime process isolation is only supported on Linux"

@@ -2,7 +2,6 @@
 mod tests {
     use crate::applications::get_job_logs::get_job_logs_request::GetJobLogsRequest;
 
-use super::*;
 
     #[test]
     fn test_new_success() {

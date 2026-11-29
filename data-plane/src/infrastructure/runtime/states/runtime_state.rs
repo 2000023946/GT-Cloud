@@ -132,5 +132,13 @@ impl RuntimeState {
         let statuses = self.statuses.read().unwrap();
         statuses.get(job_id).cloned()
     }
+    pub fn get_all_process(&self) -> Result<Vec<String>, String> {
+        let processes = self.processes.read()
+            .map_err(|e| e.to_string())?;
+
+        let jobs = processes.keys().cloned().collect();
+
+        Ok(jobs)
+    }
 }
 
