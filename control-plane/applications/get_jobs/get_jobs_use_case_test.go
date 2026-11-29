@@ -2,15 +2,23 @@ package get_jobs
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/job_logs"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/resource"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/service"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/repository"
 )
 
 // Mock repository
+
 type MockServiceRepository struct {
-	services []service.Service
-	err      error
+	updatedServices  []service.Service
+	updateError      error
+	receivedServices []service.Service
+	updateCalled     bool
 }
 
 func (m *MockServiceRepository) Create(s service.Service) error {
@@ -22,106 +30,159 @@ func (m *MockServiceRepository) Get(id string) (service.Service, error) {
 }
 
 func (m *MockServiceRepository) GetAll() ([]service.Service, error) {
-	return m.services, m.err
+	return nil, nil
 }
 
 func (m *MockServiceRepository) Delete(id string) error {
 	return nil
 }
 
-func TestGetJobsUseCaseExecuteSuccess(t *testing.T) {
-	services := []service.Service{
-		{
-			ID:   "service-1",
-			Name: "web-server",
-		},
-		{
-			ID:   "service-2",
-			Name: "database",
-		},
-	}
+func (m *MockServiceRepository) UpdateWithDataPlane(
+	services []service.Service,
+) ([]service.Service, error) {
+	m.updateCalled = true
+	m.receivedServices = services
 
-	mockRepo := &MockServiceRepository{
-		services: services,
-		err:      nil,
+	return m.updatedServices, m.updateError
+}
+
+// Mock Data Plane
+
+type MockDataPlane struct {
+	jobs []service.Service
+	err  error
+}
+
+func (m *MockDataPlane) StartJob(s service.Service) error {
+	return nil
+}
+
+func (m *MockDataPlane) GetJobLogs(jobId string) (job_logs.JobLogs, error) {
+	return job_logs.JobLogs{}, nil
+}
+
+func (m *MockDataPlane) GetJobResources(jobId string) (resource.Resource, error) {
+	return resource.Resource{}, nil
+}
+
+func (m *MockDataPlane) DeleteJob(jobId string) error {
+	return nil
+}
+
+func (m *MockDataPlane) GetAllJobs() ([]service.Service, error) {
+	return m.jobs, m.err
+}
+
+// Verify mocks implement the interfaces
+
+var _ repository.IServiceRepository = (*MockServiceRepository)(nil)
+var _ application.IDataPlane = (*MockDataPlane)(nil)
+
+// Tests
+
+func TestGetJobsUseCase_DataPlaneError(t *testing.T) {
+	dataPlaneErr := errors.New("data plane unavailable")
+
+	repo := &MockServiceRepository{}
+	dataPlane := &MockDataPlane{
+		err: dataPlaneErr,
 	}
 
 	useCase := GetJobsUseCase{
-		serviceRepo: mockRepo,
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
 	}
 
-	response := useCase.execute()
+	got := useCase.execute()
+	want := GetJobsResponseError(dataPlaneErr.Error())
 
-	if response.IsError {
-		t.Errorf("expected IsError to be false, got true")
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("execute() = %+v, want %+v", got, want)
 	}
 
-	if response.Message != "" {
-		t.Errorf("expected empty Message, got %q", response.Message)
-	}
-
-	if len(response.Jobs) != len(services) {
-		t.Fatalf("expected %d jobs, got %d", len(services), len(response.Jobs))
-	}
-
-	for i, service := range services {
-		if response.Jobs[i].JobId != service.ID {
-			t.Errorf("job %d: expected JobId %q, got %q",
-				i, service.ID, response.Jobs[i].JobId)
-		}
-
-		if response.Jobs[i].Name != service.Name {
-			t.Errorf("job %d: expected Name %q, got %q",
-				i, service.Name, response.Jobs[i].Name)
-		}
+	if repo.updateCalled {
+		t.Error("repository should not be updated when Data Plane returns an error")
 	}
 }
 
-func TestGetJobsUseCaseExecuteRepositoryError(t *testing.T) {
-	repoError := errors.New("database connection failed")
+func TestGetJobsUseCase_RepositoryError(t *testing.T) {
+	repoErr := errors.New("repository update failed")
 
-	mockRepo := &MockServiceRepository{
-		services: nil,
-		err:      repoError,
+	dataPlaneJobs := []service.Service{
+		{ID: "job-1", Name: "test-job"},
+	}
+
+	repo := &MockServiceRepository{
+		updateError: repoErr,
+	}
+
+	dataPlane := &MockDataPlane{
+		jobs: dataPlaneJobs,
 	}
 
 	useCase := GetJobsUseCase{
-		serviceRepo: mockRepo,
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
 	}
 
-	response := useCase.execute()
+	got := useCase.execute()
+	want := GetJobsResponseError(repoErr.Error())
 
-	if !response.IsError {
-		t.Errorf("expected IsError to be true, got false")
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("execute() = %+v, want %+v", got, want)
 	}
 
-	if response.Message != repoError.Error() {
-		t.Errorf("expected Message %q, got %q",
-			repoError.Error(), response.Message)
+	if !repo.updateCalled {
+		t.Error("repository should be updated when Data Plane succeeds")
 	}
 
-	if len(response.Jobs) != 0 {
-		t.Errorf("expected 0 jobs, got %d", len(response.Jobs))
+	if !reflect.DeepEqual(repo.receivedServices, dataPlaneJobs) {
+		t.Errorf(
+			"repository received %v, want %v",
+			repo.receivedServices,
+			dataPlaneJobs,
+		)
 	}
 }
 
-func TestGetJobsUseCaseExecuteEmptyServices(t *testing.T) {
-	mockRepo := &MockServiceRepository{
-		services: []service.Service{},
-		err:      nil,
+func TestGetJobsUseCase_Success(t *testing.T) {
+	dataPlaneJobs := []service.Service{
+		{ID: "job-1", Name: "test-job"},
+	}
+
+	updatedServices := []service.Service{
+		{ID: "job-1", Name: "updated-job"},
+	}
+
+	repo := &MockServiceRepository{
+		updatedServices: updatedServices,
+	}
+
+	dataPlane := &MockDataPlane{
+		jobs: dataPlaneJobs,
 	}
 
 	useCase := GetJobsUseCase{
-		serviceRepo: mockRepo,
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
 	}
 
-	response := useCase.execute()
+	got := useCase.execute()
+	want := GetJobsResponseSuccess(updatedServices)
 
-	if response.IsError {
-		t.Errorf("expected IsError to be false, got true")
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("execute() = %+v, want %+v", got, want)
 	}
 
-	if len(response.Jobs) != 0 {
-		t.Errorf("expected 0 jobs, got %d", len(response.Jobs))
+	if !repo.updateCalled {
+		t.Error("repository should be updated on success")
+	}
+
+	if !reflect.DeepEqual(repo.receivedServices, dataPlaneJobs) {
+		t.Errorf(
+			"repository received %v, want %v",
+			repo.receivedServices,
+			dataPlaneJobs,
+		)
 	}
 }

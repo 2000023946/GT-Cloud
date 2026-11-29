@@ -36,6 +36,10 @@ func (m *MockDataPlane) DeleteJob(jobId string) error {
 	return nil
 }
 
+func (m *MockDataPlane) GetAllJobs() ([]service.Service, error) {
+	return nil, nil
+}
+
 var _ application.IDataPlane = (*MockDataPlane)(nil)
 
 func TestGetJobLogsUseCaseExecute(t *testing.T) {

@@ -11,4 +11,5 @@ type IDataPlane interface {
 	GetJobLogs(jobId string) (job_logs.JobLogs, error)
 	GetJobResources(jobId string) (resource.Resource, error)
 	DeleteJob(jobId string) error
+	GetAllJobs() ([]service.Service, error)
 }

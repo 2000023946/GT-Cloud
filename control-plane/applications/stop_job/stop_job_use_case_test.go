@@ -36,6 +36,10 @@ func (m *MockServiceRepository) Delete(id string) error {
 	return nil
 }
 
+func (m *MockServiceRepository) UpdateWithDataPlane([]service.Service) ([]service.Service, error) {
+	return nil, nil
+}
+
 type MockDataPlane struct {
 	DeleteJobFunc  func(jobId string) error
 	DeleteJobCalls int
@@ -61,6 +65,10 @@ func (m *MockDataPlane) DeleteJob(jobId string) error {
 		return m.DeleteJobFunc(jobId)
 	}
 	return nil
+}
+
+func (m *MockDataPlane) GetAllJobs() ([]service.Service, error) {
+	return nil, nil
 }
 
 func TestStopJobUseCaseSuccess(t *testing.T) {

@@ -63,6 +63,10 @@ func (m *mockServiceRepository) Delete(jobid string) error {
 	return nil
 }
 
+func (m *mockServiceRepository) UpdateWithDataPlane([]service.Service) ([]service.Service, error) {
+	return nil, nil
+}
+
 // Mock data plane
 type mockDataPlane struct {
 	err    error
@@ -84,6 +88,10 @@ func (m *mockDataPlane) GetJobResources(jobId string) (resource.Resource, error)
 
 func (m *mockDataPlane) DeleteJob(jobId string) error {
 	return nil
+}
+
+func (m *mockDataPlane) GetAllJobs() ([]service.Service, error) {
+	return nil, nil
 }
 
 // Test use case

@@ -35,6 +35,10 @@ func (m *MockServiceRepository) Delete(jobid string) error {
 	return nil
 }
 
+func (m *MockServiceRepository) UpdateWithDataPlane([]service.Service) ([]service.Service, error) {
+	return nil, nil
+}
+
 // Mock data plane
 type MockDataPlane struct {
 	Resource       resource.Resource
@@ -59,6 +63,10 @@ func (m *MockDataPlane) GetJobResources(jobId string) (resource.Resource, error)
 
 func (m *MockDataPlane) DeleteJob(jobId string) error {
 	return nil
+}
+
+func (m *MockDataPlane) GetAllJobs() ([]service.Service, error) {
+	return nil, nil
 }
 
 var _ repository.IServiceRepository = (*MockServiceRepository)(nil)

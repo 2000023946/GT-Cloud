@@ -70,3 +70,16 @@ func (s *DataPlane) DeleteJob(job_id string) error {
 	}
 	return nil
 }
+
+func (s *DataPlane) GetAllJobs() ([]service.Service, error) {
+	result, err := s.httpAdapter.Get(globals.DataPlaneUrl + "/jobs")
+	if err != nil {
+		return nil, errors.New("Error getting all the jobs!")
+	}
+	var services_list []service.Service
+	err = s.jsonAdapter.Unmarshal(result.Body, &services_list)
+	if err != nil {
+		return nil, errors.New("Error converting response bytes to Job Logs object")
+	}
+	return services_list, nil
+}

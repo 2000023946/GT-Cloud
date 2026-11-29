@@ -1,16 +1,26 @@
 package get_jobs
 
-import "github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/repository"
+import (
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/repository"
+)
 
 type GetJobsUseCase struct {
 	serviceRepo repository.IServiceRepository
+	dataPlane   application.IDataPlane
 }
 
 func (s *GetJobsUseCase) execute() GetJobsResponse {
 	// calls the service repo and then returns if there is error returns proper response object
-	var services_fetched, err = s.serviceRepo.GetAll()
+	data_plane_jobs, err := s.dataPlane.GetAllJobs()
 	if err != nil {
 		return GetJobsResponseError(err.Error())
 	}
-	return GetJobsResponseSuccess(services_fetched)
+
+	// update the service Repo with the data plane and return the updated list
+	updated_services, err := s.serviceRepo.UpdateWithDataPlane(data_plane_jobs)
+	if err != nil {
+		return GetJobsResponseError(err.Error())
+	}
+	return GetJobsResponseSuccess(updated_services)
 }

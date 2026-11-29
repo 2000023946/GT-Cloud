@@ -3,6 +3,7 @@ package data_plane
 import (
 	"errors"
 	"io"
+	"reflect"
 	"testing"
 
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/globals"
@@ -47,6 +48,7 @@ type mockJsonAdapter struct {
 	called     bool
 	marshalErr error
 	resource   resource.Resource
+	services   []service.Service
 }
 
 func (m *mockJsonAdapter) Marshal(content any) ([]byte, error) {
@@ -60,9 +62,12 @@ func (m *mockJsonAdapter) Unmarshal(data []byte, v any) error {
 		return m.err
 	}
 
-	result, ok := v.(*resource.Resource)
-	if ok {
+	switch result := v.(type) {
+	case *resource.Resource:
 		*result = m.resource
+
+	case *[]service.Service:
+		*result = m.services
 	}
 
 	return nil
@@ -386,6 +391,146 @@ func TestDataPlane_DeleteJob(t *testing.T) {
 
 		if httpAdapter.url != expectedURL {
 			t.Errorf("expected URL %q, got %q", expectedURL, httpAdapter.url)
+		}
+	})
+}
+
+func TestDataPlane_GetAllJobs(t *testing.T) {
+	t.Run("successful retrieval of multiple jobs", func(t *testing.T) {
+		expectedJobs := []service.Service{
+			{ID: "job-1", Name: "service-one"},
+			{ID: "job-2", Name: "service-two"},
+		}
+
+		jsonAdapter := &mockJsonAdapter{
+			services: expectedJobs,
+		}
+
+		httpAdapter := &mockHttpAdapter{
+			response: application.HttpResponse{
+				StatusCode: 200,
+				Body:       []byte(`[{"ID":"job-1"},{"ID":"job-2"}]`),
+			},
+		}
+
+		dataPlane := &DataPlane{
+			jsonAdapter: jsonAdapter,
+			httpAdapter: httpAdapter,
+		}
+
+		result, err := dataPlane.GetAllJobs()
+
+		if err != nil {
+			t.Fatalf("expected no error, got: %v", err)
+		}
+
+		if !reflect.DeepEqual(result, expectedJobs) {
+			t.Errorf("expected jobs %+v, got %+v", expectedJobs, result)
+		}
+
+		if !httpAdapter.called {
+			t.Error("expected HTTP GET to be called")
+		}
+
+		if !jsonAdapter.called {
+			t.Error("expected JSON Unmarshal to be called")
+		}
+
+		expectedURL := globals.DataPlaneUrl + "/jobs"
+
+		if httpAdapter.url != expectedURL {
+			t.Errorf("expected URL %q, got %q", expectedURL, httpAdapter.url)
+		}
+	})
+
+	t.Run("HTTP GET returns error", func(t *testing.T) {
+		jsonAdapter := &mockJsonAdapter{}
+
+		httpAdapter := &mockHttpAdapter{
+			err: errors.New("connection failed"),
+		}
+
+		dataPlane := &DataPlane{
+			jsonAdapter: jsonAdapter,
+			httpAdapter: httpAdapter,
+		}
+
+		result, err := dataPlane.GetAllJobs()
+
+		if err == nil {
+			t.Fatal("expected error when HTTP GET fails")
+		}
+
+		if result != nil {
+			t.Errorf("expected nil jobs, got %+v", result)
+		}
+
+		if !httpAdapter.called {
+			t.Error("expected HTTP GET to be called")
+		}
+
+		if jsonAdapter.called {
+			t.Error("JSON Unmarshal should not be called after HTTP failure")
+		}
+	})
+
+	t.Run("JSON unmarshalling returns error", func(t *testing.T) {
+		jsonAdapter := &mockJsonAdapter{
+			err: errors.New("invalid JSON"),
+		}
+
+		httpAdapter := &mockHttpAdapter{
+			response: application.HttpResponse{
+				StatusCode: 200,
+				Body:       []byte("invalid JSON"),
+			},
+		}
+
+		dataPlane := &DataPlane{
+			jsonAdapter: jsonAdapter,
+			httpAdapter: httpAdapter,
+		}
+
+		result, err := dataPlane.GetAllJobs()
+
+		if err == nil {
+			t.Fatal("expected error when JSON unmarshalling fails")
+		}
+
+		if result != nil {
+			t.Errorf("expected nil jobs, got %+v", result)
+		}
+
+		if !jsonAdapter.called {
+			t.Error("expected JSON Unmarshal to be called")
+		}
+	})
+
+	t.Run("successful retrieval of empty job list", func(t *testing.T) {
+		jsonAdapter := &mockJsonAdapter{
+			services: []service.Service{},
+		}
+
+		httpAdapter := &mockHttpAdapter{
+			response: application.HttpResponse{
+				StatusCode: 200,
+				Body:       []byte("[]"),
+			},
+		}
+
+		dataPlane := &DataPlane{
+			jsonAdapter: jsonAdapter,
+			httpAdapter: httpAdapter,
+		}
+
+		result, err := dataPlane.GetAllJobs()
+
+		if err != nil {
+			t.Fatalf("expected no error, got: %v", err)
+		}
+
+		if len(result) != 0 {
+			t.Errorf("expected empty jobs list, got %+v", result)
 		}
 	})
 }
