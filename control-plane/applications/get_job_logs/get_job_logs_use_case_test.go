@@ -5,42 +5,8 @@ import (
 	"testing"
 
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/job_logs"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/resource"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/service"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
+	data_plane "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/data_plane/mock"
 )
-
-type MockDataPlane struct {
-	logs        job_logs.JobLogs
-	err         error
-	called      bool
-	calledJobId string
-}
-
-// GetJobResources implements [application.IDataPlane].
-func (m *MockDataPlane) GetJobResources(jobId string) (resource.Resource, error) {
-	panic("unimplemented")
-}
-
-func (m *MockDataPlane) StartJob(service service.Service) error {
-	return nil
-}
-
-func (m *MockDataPlane) GetJobLogs(jobId string) (job_logs.JobLogs, error) {
-	m.called = true
-	m.calledJobId = jobId
-	return m.logs, m.err
-}
-
-func (m *MockDataPlane) DeleteJob(jobId string) error {
-	return nil
-}
-
-func (m *MockDataPlane) GetAllJobs() ([]service.Service, error) {
-	return nil, nil
-}
-
-var _ application.IDataPlane = (*MockDataPlane)(nil)
 
 func TestGetJobLogsUseCaseExecute(t *testing.T) {
 	tests := []struct {
@@ -49,7 +15,6 @@ func TestGetJobLogsUseCaseExecute(t *testing.T) {
 		mockLogs       job_logs.JobLogs
 		mockError      error
 		expectedError  bool
-		expectedMsg    string
 		expectedStdout string
 		expectedStderr string
 		expectCall     bool
@@ -87,10 +52,9 @@ func TestGetJobLogsUseCaseExecute(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			mock := &MockDataPlane{
-				logs: tt.mockLogs,
-				err:  tt.mockError,
-			}
+			mock := &data_plane.MockDataPlane{}
+			mock.GetJobLogsMethod.ReturnValue = tt.mockLogs
+			mock.GetJobLogsMethod.Err = tt.mockError
 
 			useCase := GetJobLogsUseCase{
 				DataPlane: mock,
@@ -106,13 +70,32 @@ func TestGetJobLogsUseCaseExecute(t *testing.T) {
 				t.Errorf("expected stdout %q, got %q", tt.expectedStdout, response.stdout)
 			}
 
-			if mock.called != tt.expectCall {
-				t.Errorf("expected DataPlane called %v, got %v", tt.expectCall, mock.called)
+			if response.stderr != tt.expectedStderr {
+				t.Errorf("expected stderr %q, got %q", tt.expectedStderr, response.stderr)
 			}
 
-			if tt.expectCall && mock.calledJobId != tt.request.JobId {
-				t.Errorf("expected JobId %q, got %q", tt.request.JobId, mock.calledJobId)
+			expectedCalls := boolToInt(tt.expectCall)
+			if mock.GetJobLogsMethod.CallCount != expectedCalls {
+				t.Errorf(
+					"expected %d DataPlane calls, got %d",
+					expectedCalls,
+					mock.GetJobLogsMethod.CallCount,
+				)
+			}
+
+			if tt.expectCall {
+				if len(mock.GetJobLogsMethod.Inputs) != 1 ||
+					mock.GetJobLogsMethod.Inputs[0] != tt.request.JobId {
+					t.Errorf("expected DataPlane to receive job ID %q", tt.request.JobId)
+				}
 			}
 		})
 	}
+}
+
+func boolToInt(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
 }

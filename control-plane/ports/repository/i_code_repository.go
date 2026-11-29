@@ -7,4 +7,6 @@ import (
 type ICodeRepository interface {
 	// save the file and gives the code path
 	Save(codeFile application.IFile) (string, error)
+	// delete the file path
+	Delete(path string) error
 }

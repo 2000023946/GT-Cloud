@@ -8,11 +8,22 @@ import (
 type StopJobUseCase struct {
 	serviceRepo repository.IServiceRepository
 	dataPlane   application.IDataPlane
+	codeRepo    repository.ICodeRepository
 }
 
 func (s *StopJobUseCase) execute(request StopJobRequest) StopJobResponse {
 	// send delete signal to data plane
 	err := s.dataPlane.DeleteJob(request.JobID)
+	if err != nil {
+		return StopJobResponseError(err.Error())
+	}
+
+	// get the path
+	job, err := s.serviceRepo.Get(request.JobID)
+	if err != nil {
+		return StopJobResponseError(err.Error())
+	}
+	err = s.codeRepo.Delete(job.App.CodePath)
 	if err != nil {
 		return StopJobResponseError(err.Error())
 	}

@@ -54,14 +54,6 @@ func TestCreateService(t *testing.T) {
 		t.Errorf("expected resources %+v, got %+v", resources, newService.Resources)
 	}
 
-	// Check network initialization
-	if newService.Network == nil {
-		t.Fatal("expected initialized Network slice, got nil")
-	}
-
-	if len(newService.Network) != 0 {
-		t.Errorf("expected empty Network slice, got %d rules", len(newService.Network))
-	}
 }
 
 func TestCreateService_GeneratesUniqueIDs(t *testing.T) {

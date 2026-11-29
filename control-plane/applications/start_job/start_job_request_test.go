@@ -1,26 +1,10 @@
 package start_job
 
 import (
-	"mime/multipart"
 	"testing"
+
+	file "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/file/mock"
 )
-
-type mockFile struct {
-	filename string
-	size     int
-}
-
-func (m *mockFile) Filename() string {
-	return m.filename
-}
-
-func (m *mockFile) Open() (multipart.File, error) {
-	return nil, nil
-}
-
-func (m *mockFile) Size() int {
-	return m.size
-}
 
 func TestStartJobRequest_IsValid(t *testing.T) {
 	tests := []struct {
@@ -33,7 +17,7 @@ func TestStartJobRequest_IsValid(t *testing.T) {
 			request: StartJobRequest{
 				Name:           "test-job",
 				StartCommand:   "go run main.go",
-				CodeFile:       &mockFile{filename: "main.go", size: 100},
+				CodeFile:       func() *file.MockCodeFile { f := file.CreateMockCodeFile("main.go", 100); return &f }(),
 				CpuResource:    2,
 				MemoryResource: 512,
 			},
@@ -44,7 +28,7 @@ func TestStartJobRequest_IsValid(t *testing.T) {
 			request: StartJobRequest{
 				Name:         "",
 				StartCommand: "go run main.go",
-				CodeFile:     &mockFile{filename: "main.go", size: 100},
+				CodeFile:     func() *file.MockCodeFile { f := file.CreateMockCodeFile("main.go", 100); return &f }(),
 			},
 			wantErr: true,
 		},
@@ -53,7 +37,7 @@ func TestStartJobRequest_IsValid(t *testing.T) {
 			request: StartJobRequest{
 				Name:         "test-job",
 				StartCommand: "",
-				CodeFile:     &mockFile{filename: "main.go", size: 100},
+				CodeFile:     func() *file.MockCodeFile { f := file.CreateMockCodeFile("main.go", 100); return &f }(),
 			},
 			wantErr: true,
 		},
@@ -71,7 +55,7 @@ func TestStartJobRequest_IsValid(t *testing.T) {
 			request: StartJobRequest{
 				Name:         "test-job",
 				StartCommand: "go run main.go",
-				CodeFile:     &mockFile{filename: "main.go", size: 0},
+				CodeFile:     func() *file.MockCodeFile { f := file.CreateMockCodeFile("main.go", 0); return &f }(),
 			},
 			wantErr: true,
 		},

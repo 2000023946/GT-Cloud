@@ -5,88 +5,17 @@ import (
 	"reflect"
 	"testing"
 
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/job_logs"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/resource"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/service"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/repository"
+	data_plane "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/data_plane/mock"
+	service_repository "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/service_repository/mock"
 )
-
-// Mock repository
-
-type MockServiceRepository struct {
-	updatedServices  []service.Service
-	updateError      error
-	receivedServices []service.Service
-	updateCalled     bool
-}
-
-func (m *MockServiceRepository) Create(s service.Service) error {
-	return nil
-}
-
-func (m *MockServiceRepository) Get(id string) (service.Service, error) {
-	return service.Service{}, nil
-}
-
-func (m *MockServiceRepository) GetAll() ([]service.Service, error) {
-	return nil, nil
-}
-
-func (m *MockServiceRepository) Delete(id string) error {
-	return nil
-}
-
-func (m *MockServiceRepository) UpdateWithDataPlane(
-	services []service.Service,
-) ([]service.Service, error) {
-	m.updateCalled = true
-	m.receivedServices = services
-
-	return m.updatedServices, m.updateError
-}
-
-// Mock Data Plane
-
-type MockDataPlane struct {
-	jobs []service.Service
-	err  error
-}
-
-func (m *MockDataPlane) StartJob(s service.Service) error {
-	return nil
-}
-
-func (m *MockDataPlane) GetJobLogs(jobId string) (job_logs.JobLogs, error) {
-	return job_logs.JobLogs{}, nil
-}
-
-func (m *MockDataPlane) GetJobResources(jobId string) (resource.Resource, error) {
-	return resource.Resource{}, nil
-}
-
-func (m *MockDataPlane) DeleteJob(jobId string) error {
-	return nil
-}
-
-func (m *MockDataPlane) GetAllJobs() ([]service.Service, error) {
-	return m.jobs, m.err
-}
-
-// Verify mocks implement the interfaces
-
-var _ repository.IServiceRepository = (*MockServiceRepository)(nil)
-var _ application.IDataPlane = (*MockDataPlane)(nil)
-
-// Tests
 
 func TestGetJobsUseCase_DataPlaneError(t *testing.T) {
 	dataPlaneErr := errors.New("data plane unavailable")
 
-	repo := &MockServiceRepository{}
-	dataPlane := &MockDataPlane{
-		err: dataPlaneErr,
-	}
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+	dataPlane.GetAllJobsMethod.Err = dataPlaneErr
 
 	useCase := GetJobsUseCase{
 		serviceRepo: repo,
@@ -100,8 +29,13 @@ func TestGetJobsUseCase_DataPlaneError(t *testing.T) {
 		t.Errorf("execute() = %+v, want %+v", got, want)
 	}
 
-	if repo.updateCalled {
+	if repo.UpdateMethod.CallCount != 0 {
 		t.Error("repository should not be updated when Data Plane returns an error")
+	}
+
+	if dataPlane.GetAllJobsMethod.CallCount != 1 {
+		t.Errorf("expected 1 GetAllJobs call, got %d",
+			dataPlane.GetAllJobsMethod.CallCount)
 	}
 }
 
@@ -112,13 +46,11 @@ func TestGetJobsUseCase_RepositoryError(t *testing.T) {
 		{ID: "job-1", Name: "test-job"},
 	}
 
-	repo := &MockServiceRepository{
-		updateError: repoErr,
-	}
+	repo := &service_repository.MockServiceRepository{}
+	repo.UpdateMethod.Err = repoErr
 
-	dataPlane := &MockDataPlane{
-		jobs: dataPlaneJobs,
-	}
+	dataPlane := &data_plane.MockDataPlane{}
+	dataPlane.GetAllJobsMethod.ReturnValue = dataPlaneJobs
 
 	useCase := GetJobsUseCase{
 		serviceRepo: repo,
@@ -132,16 +64,19 @@ func TestGetJobsUseCase_RepositoryError(t *testing.T) {
 		t.Errorf("execute() = %+v, want %+v", got, want)
 	}
 
-	if !repo.updateCalled {
-		t.Error("repository should be updated when Data Plane succeeds")
+	if repo.UpdateMethod.CallCount != 1 {
+		t.Errorf("expected 1 repository update call, got %d",
+			repo.UpdateMethod.CallCount)
 	}
 
-	if !reflect.DeepEqual(repo.receivedServices, dataPlaneJobs) {
-		t.Errorf(
-			"repository received %v, want %v",
-			repo.receivedServices,
-			dataPlaneJobs,
-		)
+	if dataPlane.GetAllJobsMethod.CallCount != 1 {
+		t.Errorf("expected 1 GetAllJobs call, got %d",
+			dataPlane.GetAllJobsMethod.CallCount)
+	}
+
+	if len(repo.UpdateMethod.Inputs) != 1 ||
+		!reflect.DeepEqual(repo.UpdateMethod.Inputs[0], dataPlaneJobs) {
+		t.Error("expected repository Update to receive the jobs returned by the data plane")
 	}
 }
 
@@ -154,13 +89,11 @@ func TestGetJobsUseCase_Success(t *testing.T) {
 		{ID: "job-1", Name: "updated-job"},
 	}
 
-	repo := &MockServiceRepository{
-		updatedServices: updatedServices,
-	}
+	repo := &service_repository.MockServiceRepository{}
+	repo.UpdateMethod.ReturnValue = updatedServices
 
-	dataPlane := &MockDataPlane{
-		jobs: dataPlaneJobs,
-	}
+	dataPlane := &data_plane.MockDataPlane{}
+	dataPlane.GetAllJobsMethod.ReturnValue = dataPlaneJobs
 
 	useCase := GetJobsUseCase{
 		serviceRepo: repo,
@@ -174,15 +107,18 @@ func TestGetJobsUseCase_Success(t *testing.T) {
 		t.Errorf("execute() = %+v, want %+v", got, want)
 	}
 
-	if !repo.updateCalled {
-		t.Error("repository should be updated on success")
+	if repo.UpdateMethod.CallCount != 1 {
+		t.Errorf("expected 1 repository update call, got %d",
+			repo.UpdateMethod.CallCount)
 	}
 
-	if !reflect.DeepEqual(repo.receivedServices, dataPlaneJobs) {
-		t.Errorf(
-			"repository received %v, want %v",
-			repo.receivedServices,
-			dataPlaneJobs,
-		)
+	if dataPlane.GetAllJobsMethod.CallCount != 1 {
+		t.Errorf("expected 1 GetAllJobs call, got %d",
+			dataPlane.GetAllJobsMethod.CallCount)
+	}
+
+	if len(repo.UpdateMethod.Inputs) != 1 ||
+		!reflect.DeepEqual(repo.UpdateMethod.Inputs[0], dataPlaneJobs) {
+		t.Error("expected repository Update to receive the jobs returned by the data plane")
 	}
 }
