@@ -304,21 +304,25 @@ func TestDataPlane_DeleteJob(t *testing.T) {
 			t.Fatalf("expected no error, got: %v", err)
 		}
 
-		if !httpAdapter.GetMethod.Called {
-			t.Fatal("expected HTTP GET to be called")
+		if !httpAdapter.DeleteMethod.Called {
+			t.Fatal("expected HTTP DELETE to be called")
+		}
+
+		if httpAdapter.GetMethod.Called {
+			t.Error("HTTP GET should not be called for job deletion")
 		}
 
 		expectedURL := globals.DataPlaneUrl + "/delete_job/job-123"
 
-		if httpAdapter.GetMethod.Inputs[0] != expectedURL {
+		if httpAdapter.DeleteMethod.Inputs[0] != expectedURL {
 			t.Errorf("expected URL %q, got %q",
-				expectedURL, httpAdapter.GetMethod.Inputs[0])
+				expectedURL, httpAdapter.DeleteMethod.Inputs[0])
 		}
 	})
 
-	t.Run("HTTP GET returns error", func(t *testing.T) {
+	t.Run("HTTP DELETE returns error", func(t *testing.T) {
 		httpAdapter := &http_adapter.MockHttpAdapter{}
-		httpAdapter.GetMethod.Err = errors.New("connection failed")
+		httpAdapter.DeleteMethod.Err = errors.New("connection failed")
 
 		dataPlane := &DataPlane{
 			httpAdapter: httpAdapter,
@@ -327,18 +331,22 @@ func TestDataPlane_DeleteJob(t *testing.T) {
 		err := dataPlane.DeleteJob("job-123")
 
 		if err == nil {
-			t.Fatal("expected error when HTTP GET fails")
+			t.Fatal("expected error when HTTP DELETE fails")
 		}
 
-		if !httpAdapter.GetMethod.Called {
-			t.Error("expected HTTP GET to be called")
+		if !httpAdapter.DeleteMethod.Called {
+			t.Error("expected HTTP DELETE to be called")
+		}
+
+		if httpAdapter.GetMethod.Called {
+			t.Error("HTTP GET should not be called for job deletion")
 		}
 
 		expectedURL := globals.DataPlaneUrl + "/delete_job/job-123"
 
-		if httpAdapter.GetMethod.Inputs[0] != expectedURL {
+		if httpAdapter.DeleteMethod.Inputs[0] != expectedURL {
 			t.Errorf("expected URL %q, got %q",
-				expectedURL, httpAdapter.GetMethod.Inputs[0])
+				expectedURL, httpAdapter.DeleteMethod.Inputs[0])
 		}
 	})
 }

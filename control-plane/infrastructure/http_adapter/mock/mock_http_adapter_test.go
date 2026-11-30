@@ -194,3 +194,76 @@ func TestMockHttpAdapter_PostCallback(t *testing.T) {
 		t.Fatalf("expected error %v, got %v", expectedErr, err)
 	}
 }
+
+func TestMockHttpAdapter_Delete(t *testing.T) {
+	expectedResponse := application.HttpResponse{}
+
+	mock := &MockHttpAdapter{}
+	mock.DeleteMethod.ReturnValue = expectedResponse
+
+	response, err := mock.Delete("https://example.com/jobs/job-123")
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if !reflect.DeepEqual(response, expectedResponse) {
+		t.Fatalf("expected response %+v, got %+v", expectedResponse, response)
+	}
+
+	if !mock.DeleteMethod.Called {
+		t.Fatal("expected DeleteMethod to be called")
+	}
+
+	if mock.DeleteMethod.CallCount != 1 {
+		t.Fatalf("expected 1 call, got %d", mock.DeleteMethod.CallCount)
+	}
+
+	if mock.DeleteMethod.Inputs[0] != "https://example.com/jobs/job-123" {
+		t.Fatalf("unexpected URL: %s", mock.DeleteMethod.Inputs[0])
+	}
+}
+
+func TestMockHttpAdapter_DeleteError(t *testing.T) {
+	expectedErr := errors.New("DELETE request failed")
+
+	mock := &MockHttpAdapter{}
+	mock.DeleteMethod.Err = expectedErr
+
+	_, err := mock.Delete("https://example.com/jobs/job-123")
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected error %v, got %v", expectedErr, err)
+	}
+
+	if !mock.DeleteMethod.Called {
+		t.Fatal("expected DeleteMethod to be called")
+	}
+
+	if mock.DeleteMethod.CallCount != 1 {
+		t.Fatalf("expected 1 call, got %d", mock.DeleteMethod.CallCount)
+	}
+}
+
+func TestMockHttpAdapter_DeleteCallback(t *testing.T) {
+	expectedErr := errors.New("custom DELETE callback failed")
+
+	mock := &MockHttpAdapter{}
+	mock.DeleteMethod.Callback = func(url string) (application.HttpResponse, error) {
+		if url != "https://example.com/jobs/job-123" {
+			t.Errorf("unexpected URL: %s", url)
+		}
+
+		return application.HttpResponse{}, expectedErr
+	}
+
+	_, err := mock.Delete("https://example.com/jobs/job-123")
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected error %v, got %v", expectedErr, err)
+	}
+
+	if !mock.DeleteMethod.Called {
+		t.Fatal("expected DeleteMethod to be called")
+	}
+}

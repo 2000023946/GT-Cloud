@@ -14,12 +14,17 @@ type PostInput struct {
 }
 
 type MockHttpAdapter struct {
-	GetMethod  mock_method.MockMethod[string, application.HttpResponse]
-	PostMethod mock_method.MockMethod[PostInput, application.HttpResponse]
+	GetMethod    mock_method.MockMethod[string, application.HttpResponse]
+	PostMethod   mock_method.MockMethod[PostInput, application.HttpResponse]
+	DeleteMethod mock_method.MockMethod[string, application.HttpResponse]
 }
 
 func (m *MockHttpAdapter) Get(url string) (application.HttpResponse, error) {
 	return m.GetMethod.Execute(url)
+}
+
+func (m *MockHttpAdapter) Delete(url string) (application.HttpResponse, error) {
+	return m.DeleteMethod.Execute(url)
 }
 
 func (m *MockHttpAdapter) Post(url string, contentType string, body io.Reader) (application.HttpResponse, error) {
