@@ -4,7 +4,6 @@ mod bootstrap;
 mod domain;
 mod infrastructure;
 mod ports;
-
 fn main() {
     println!("Data plane started");
 }

@@ -1,4 +1,5 @@
-use std::{collections::HashMap, time::Instant};
+
+use std::time::Instant;
 
 use crate::{
     domain::{
@@ -11,32 +12,13 @@ use crate::{
         helpers::resource_path_manager::ResourcePathManager,
         states::resource_manager_state::ResourceManagerState,
     },
-    ports::{logger::Logger, metrics::Metrics},
 };
 
-struct NoopLogger;
-
-impl Logger for NoopLogger {
-    fn info(&self, _message: &str, _fields: HashMap<String, String>) {}
-
-    fn error(&self, _message: &str, _fields: HashMap<String, String>) {}
-}
-
-struct NoopMetrics;
-
-impl Metrics for NoopMetrics {
-    fn increment(&self, _name: &str, _value: f64) {}
-
-    fn observe(&self, _name: &str, _value: f64) {}
-}
-
-fn make_configurer() -> ConfigureResources<NoopLogger, NoopMetrics> {
+fn make_configurer() -> ConfigureResources {
     ConfigureResources {
         resource_path_manager: ResourcePathManager {
             root: "/var/lib/gt-cloud/resources".to_string(),
         },
-        logger: NoopLogger,
-        metrics: NoopMetrics,
     }
 }
 
@@ -44,17 +26,20 @@ fn make_job(id: usize) -> Job {
     Job {
         id: format!("job-{id}"),
         app: App {
-            id: format!("app-{id}"),
+            id: "app-123".to_string(),
             code_path: "/code".to_string(),
             command: "python app.py".to_string(),
+            environment: vec![
+                ("PORT".to_string(), "8080".to_string()),
+                ("MODE".to_string(), "test".to_string()),
+            ],
         },
         name: format!("test-job-{id}"),
         status: JobStatus::Received,
         resources: Resource {
-            cpu: 1,
-            memory: 1024,
+            cpu: 1.0,
+            memory: 1024.0,
         },
-        network: vec![],
     }
 }
 

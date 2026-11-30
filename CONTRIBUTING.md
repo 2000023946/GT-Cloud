@@ -18,9 +18,6 @@ Every meaningful adapter/component must have:
 * [ ] Functional tests
 * [ ] Failure/error tests
 * [ ] ≥95% test coverage
-* [ ] Logging
-* [ ] Metrics
-* [ ] Documentation
 * [ ] Clean separation of responsibilities
 * [ ] No unnecessarily large files
 * [ ] Readable, maintainable code
@@ -28,8 +25,8 @@ Every meaningful adapter/component must have:
 When applicable:
 
 * [ ] Concurrency tests
-* [ ] Performance/load tests
 * [ ] Integration tests
 * [ ] End-to-end tests
 
 A component is not considered complete when only its implementation is finished. Its tests, observability, documentation, and required integration work must also be complete.
+

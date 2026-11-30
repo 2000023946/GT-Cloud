@@ -1,0 +1,194 @@
+package stop_job
+
+import (
+	"errors"
+	"testing"
+
+	code_repository "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/code_repository/mock"
+	data_plane "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/data_plane/mock"
+	service_repository "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/service_repository/mock"
+)
+
+func TestStopJobUseCaseSuccess(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+	codeRepo := &code_repository.MockCodeRepository{}
+
+	useCase := StopJobUseCase{
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
+		codeRepo:    codeRepo,
+	}
+
+	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+
+	if !response.IsSuccess {
+		t.Errorf("expected IsSuccess to be true")
+	}
+
+	if response.IsError {
+		t.Errorf("expected IsError to be false")
+	}
+
+	if dataPlane.DeleteJobMethod.CallCount != 1 {
+		t.Errorf("expected 1 data plane DeleteJob call, got %d", dataPlane.DeleteJobMethod.CallCount)
+	}
+
+	if repo.GetMethod.CallCount != 1 {
+		t.Errorf("expected 1 repository Get call, got %d", repo.GetMethod.CallCount)
+	}
+
+	if codeRepo.DeleteMethod.CallCount != 1 {
+		t.Errorf("expected 1 code repository Delete call, got %d", codeRepo.DeleteMethod.CallCount)
+	}
+
+	if repo.DeleteMethod.CallCount != 1 {
+		t.Errorf("expected 1 service repository Delete call, got %d", repo.DeleteMethod.CallCount)
+	}
+
+	if len(dataPlane.DeleteJobMethod.Inputs) != 1 ||
+		dataPlane.DeleteJobMethod.Inputs[0] != "job-123" {
+		t.Errorf("expected data plane job ID job-123")
+	}
+
+	if len(repo.DeleteMethod.Inputs) != 1 ||
+		repo.DeleteMethod.Inputs[0] != "job-123" {
+		t.Errorf("expected repository job ID job-123")
+	}
+}
+
+func TestStopJobUseCaseDataPlaneError(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+	dataPlane.DeleteJobMethod.Err = errors.New("data plane deletion failed")
+
+	codeRepo := &code_repository.MockCodeRepository{}
+
+	useCase := StopJobUseCase{
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
+		codeRepo:    codeRepo,
+	}
+
+	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+
+	if response.IsSuccess || !response.IsError {
+		t.Errorf("expected an error response")
+	}
+
+	if repo.GetMethod.CallCount != 0 {
+		t.Errorf("expected repository Get not to be called, got %d calls", repo.GetMethod.CallCount)
+	}
+
+	if codeRepo.DeleteMethod.CallCount != 0 {
+		t.Errorf("expected code repository Delete not to be called, got %d calls", codeRepo.DeleteMethod.CallCount)
+	}
+
+	if repo.DeleteMethod.CallCount != 0 {
+		t.Errorf("expected service repository Delete not to be called, got %d calls", repo.DeleteMethod.CallCount)
+	}
+}
+
+func TestStopJobUseCaseGetRepositoryError(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	repo.GetMethod.Err = errors.New("service retrieval failed")
+
+	dataPlane := &data_plane.MockDataPlane{}
+	codeRepo := &code_repository.MockCodeRepository{}
+
+	useCase := StopJobUseCase{
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
+		codeRepo:    codeRepo,
+	}
+
+	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+
+	if response.IsSuccess || !response.IsError {
+		t.Errorf("expected an error response")
+	}
+
+	if dataPlane.DeleteJobMethod.CallCount != 1 {
+		t.Errorf("expected 1 data plane DeleteJob call, got %d", dataPlane.DeleteJobMethod.CallCount)
+	}
+
+	if codeRepo.DeleteMethod.CallCount != 0 {
+		t.Errorf("expected code repository Delete not to be called, got %d calls", codeRepo.DeleteMethod.CallCount)
+	}
+
+	if repo.DeleteMethod.CallCount != 0 {
+		t.Errorf("expected service repository Delete not to be called, got %d calls", repo.DeleteMethod.CallCount)
+	}
+}
+
+func TestStopJobUseCaseCodeRepositoryError(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+
+	codeRepo := &code_repository.MockCodeRepository{}
+	codeRepo.DeleteMethod.Err = errors.New("code deletion failed")
+
+	useCase := StopJobUseCase{
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
+		codeRepo:    codeRepo,
+	}
+
+	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+
+	if response.IsSuccess || !response.IsError {
+		t.Errorf("expected an error response")
+	}
+
+	if dataPlane.DeleteJobMethod.CallCount != 1 {
+		t.Errorf("expected 1 data plane DeleteJob call, got %d", dataPlane.DeleteJobMethod.CallCount)
+	}
+
+	if repo.GetMethod.CallCount != 1 {
+		t.Errorf("expected 1 repository Get call, got %d", repo.GetMethod.CallCount)
+	}
+
+	if codeRepo.DeleteMethod.CallCount != 1 {
+		t.Errorf("expected 1 code repository Delete call, got %d", codeRepo.DeleteMethod.CallCount)
+	}
+
+	if repo.DeleteMethod.CallCount != 0 {
+		t.Errorf("expected service repository Delete not to be called, got %d calls", repo.DeleteMethod.CallCount)
+	}
+}
+
+func TestStopJobUseCaseServiceRepositoryDeleteError(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	repo.DeleteMethod.Err = errors.New("service deletion failed")
+
+	dataPlane := &data_plane.MockDataPlane{}
+	codeRepo := &code_repository.MockCodeRepository{}
+
+	useCase := StopJobUseCase{
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
+		codeRepo:    codeRepo,
+	}
+
+	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+
+	if response.IsSuccess || !response.IsError {
+		t.Errorf("expected an error response")
+	}
+
+	if dataPlane.DeleteJobMethod.CallCount != 1 {
+		t.Errorf("expected 1 data plane DeleteJob call, got %d", dataPlane.DeleteJobMethod.CallCount)
+	}
+
+	if repo.GetMethod.CallCount != 1 {
+		t.Errorf("expected 1 repository Get call, got %d", repo.GetMethod.CallCount)
+	}
+
+	if codeRepo.DeleteMethod.CallCount != 1 {
+		t.Errorf("expected 1 code repository Delete call, got %d", codeRepo.DeleteMethod.CallCount)
+	}
+
+	if repo.DeleteMethod.CallCount != 1 {
+		t.Errorf("expected 1 service repository Delete call, got %d", repo.DeleteMethod.CallCount)
+	}
+}
