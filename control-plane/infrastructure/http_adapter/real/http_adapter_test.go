@@ -303,3 +303,110 @@ func TestHttpAdapter_GetInvalidURL(t *testing.T) {
 			mockDiskManager.ReadMethod.CallCount)
 	}
 }
+
+func TestHttpAdapter_Delete(t *testing.T) {
+	tests := []struct {
+		name           string
+		responseBody   string
+		status         int
+		readErr        error
+		expectError    bool
+		expectedStatus int
+		expectedBody   string
+	}{
+		{
+			name:           "successful DELETE",
+			responseBody:   "job deleted",
+			status:         http.StatusOK,
+			expectedStatus: http.StatusOK,
+			expectedBody:   "job deleted",
+		},
+		{
+			name:           "HTTP server error",
+			responseBody:   "server error",
+			status:         http.StatusInternalServerError,
+			expectedStatus: http.StatusInternalServerError,
+			expectedBody:   "server error",
+		},
+		{
+			name:         "disk manager ReadAll error",
+			responseBody: "success",
+			status:       http.StatusOK,
+			readErr:      errors.New("failed to read response"),
+			expectError:  true,
+		},
+		{
+			name:           "empty response body",
+			responseBody:   "",
+			status:         http.StatusOK,
+			expectedStatus: http.StatusOK,
+			expectedBody:   "",
+		},
+		{
+			name:           "not found response",
+			responseBody:   "job not found",
+			status:         http.StatusNotFound,
+			expectedStatus: http.StatusNotFound,
+			expectedBody:   "job not found",
+		},
+		{
+			name:           "no content response",
+			responseBody:   "",
+			status:         http.StatusNoContent,
+			expectedStatus: http.StatusNoContent,
+			expectedBody:   "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodDelete {
+					t.Errorf("expected DELETE, got %s", r.Method)
+				}
+
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.responseBody))
+			}))
+			defer server.Close()
+
+			mockDiskManager := &disk_manager.MockDiskManager{}
+			mockDiskManager.ReadMethod.Err = tt.readErr
+
+			adapter := &HttpAdapter{
+				diskManager: mockDiskManager,
+			}
+
+			response, err := adapter.Delete(server.URL)
+
+			if tt.expectError {
+				if err == nil {
+					t.Fatal("expected error, got nil")
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+
+				if response.StatusCode != tt.expectedStatus {
+					t.Errorf("expected status %d, got %d",
+						tt.expectedStatus, response.StatusCode)
+				}
+
+				if string(response.Body) != tt.expectedBody {
+					t.Errorf("expected body %q, got %q",
+						tt.expectedBody, string(response.Body))
+				}
+			}
+
+			if !mockDiskManager.ReadMethod.Called {
+				t.Error("expected ReadAll to be called")
+			}
+
+			if mockDiskManager.ReadMethod.CallCount != 1 {
+				t.Errorf("expected ReadAll to be called once, got %d",
+					mockDiskManager.ReadMethod.CallCount)
+			}
+		})
+	}
+}

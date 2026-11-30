@@ -45,3 +45,26 @@ func (s *HttpAdapter) Get(url string) (application.HttpResponse, error) {
 	}, nil
 
 }
+
+func (s *HttpAdapter) Delete(url string) (application.HttpResponse, error) {
+	request, err := http.NewRequest(http.MethodDelete, url, nil)
+	if err != nil {
+		return application.HttpResponse{}, err
+	}
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return application.HttpResponse{}, err
+	}
+	defer response.Body.Close()
+
+	rawBody, err := s.diskManager.ReadAll(response.Body)
+	if err != nil {
+		return application.HttpResponse{}, err
+	}
+
+	return application.HttpResponse{
+		StatusCode: response.StatusCode,
+		Body:       rawBody,
+	}, nil
+}

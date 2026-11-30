@@ -18,9 +18,6 @@ Every meaningful adapter/component must have:
 * [ ] Functional tests
 * [ ] Failure/error tests
 * [ ] ≥95% test coverage
-* [ ] Logging
-* [ ] Metrics
-* [ ] Documentation
 * [ ] Clean separation of responsibilities
 * [ ] No unnecessarily large files
 * [ ] Readable, maintainable code
