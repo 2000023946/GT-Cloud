@@ -66,12 +66,12 @@ fn make_job(id: usize) -> Job {
 fn configure_resources_performance() {
     for size in [1_000, 10_000, 100_000] {
         let configurer = make_configurer();
-        let mut state = ResourceManagerState::default();
+        let state = ResourceManagerState::default();
         let started_at = Instant::now();
 
         for id in 0..size {
             configurer
-                .configure(&mut state, make_job(id))
+                .configure(&state, make_job(id))
                 .expect("resource configuration should succeed");
         }
 
@@ -79,7 +79,7 @@ fn configure_resources_performance() {
         let average_time_ns = elapsed.as_nanos() / size as u128;
         let jobs_per_second = size as f64 / elapsed.as_secs_f64();
 
-        assert_eq!(state.allocations.len(), size);
+        assert_eq!(state.len(), size);
 
         println!(
             "Resource configure performance: {size} jobs | total: {} us | avg: {average_time_ns} ns/job | throughput: {jobs_per_second:.2} jobs/sec",

@@ -98,52 +98,43 @@ fn make_job(id: &str, cpu: u32, memory: u64) -> Job {
 #[test]
 fn configure_stores_valid_allocation() {
     let configurer = make_configurer(Default::default(), Default::default());
-    let mut state = ResourceManagerState::default();
+    let state = ResourceManagerState::default();
 
-    let result = configurer.configure(&mut state, make_job("job-123", 2, 4096));
+    let result = configurer.configure(&state, make_job("job-123", 2, 4096));
 
     assert!(result.is_ok());
-    assert_eq!(state.allocations.get("job-123").unwrap().cpu, 2);
-    assert_eq!(state.allocations.get("job-123").unwrap().memory, 4096);
-    assert_eq!(
-        state.allocations.get("job-123").unwrap().resource_path,
-        "/var/lib/gt-cloud/resources/job-123"
-    );
+    let alloc = state.get_allocation("job-123").unwrap();
+    assert_eq!(alloc.cpu, 2);
+    assert_eq!(alloc.memory, 4096);
+    assert_eq!(alloc.resource_path, "/var/lib/gt-cloud/resources/job-123");
+    assert_eq!(alloc.pid, None);
 }
 
 #[test]
 fn configure_stores_multiple_jobs_separately() {
     let configurer = make_configurer(Default::default(), Default::default());
-    let mut state = ResourceManagerState::default();
+    let state = ResourceManagerState::default();
 
-    configurer
-        .configure(&mut state, make_job("job-1", 1, 1024))
-        .unwrap();
-    configurer
-        .configure(&mut state, make_job("job-2", 2, 2048))
-        .unwrap();
+    configurer.configure(&state, make_job("job-1", 1, 1024)).unwrap();
+    configurer.configure(&state, make_job("job-2", 2, 2048)).unwrap();
 
-    assert_eq!(state.allocations.len(), 2);
-    assert_eq!(state.allocations.get("job-1").unwrap().cpu, 1);
-    assert_eq!(state.allocations.get("job-2").unwrap().cpu, 2);
+    assert_eq!(state.len(), 2);
+    assert_eq!(state.get_allocation("job-1").unwrap().cpu, 1);
+    assert_eq!(state.get_allocation("job-2").unwrap().cpu, 2);
 }
 
 #[test]
 fn configure_replaces_existing_valid_allocation() {
     let configurer = make_configurer(Default::default(), Default::default());
-    let mut state = ResourceManagerState::default();
+    let state = ResourceManagerState::default();
 
-    configurer
-        .configure(&mut state, make_job("job-123", 1, 1024))
-        .unwrap();
-    configurer
-        .configure(&mut state, make_job("job-123", 4, 8192))
-        .unwrap();
+    configurer.configure(&state, make_job("job-123", 1, 1024)).unwrap();
+    configurer.configure(&state, make_job("job-123", 4, 8192)).unwrap();
 
-    let allocation = state.allocations.get("job-123").unwrap();
-    assert_eq!(state.allocations.len(), 1);
-    assert_eq!(allocation.cpu, 4);
-    assert_eq!(allocation.memory, 8192);
+    let alloc = state.get_allocation("job-123").unwrap();
+    assert_eq!(state.len(), 1);
+    assert_eq!(alloc.cpu, 4);
+    assert_eq!(alloc.memory, 8192);
 }
 
 #[test]
@@ -183,15 +174,13 @@ fn configure_rejects_zero_memory() {
 #[test]
 fn failed_reconfiguration_preserves_previous_allocation() {
     let configurer = make_configurer(Default::default(), Default::default());
-    let mut state = ResourceManagerState::default();
+    let state = ResourceManagerState::default();
 
-    configurer
-        .configure(&mut state, make_job("job-123", 1, 1024))
-        .unwrap();
-    let result = configurer.configure(&mut state, make_job("job-123", 0, 2048));
+    configurer.configure(&state, make_job("job-123", 1, 1024)).unwrap();
+    let result = configurer.configure(&state, make_job("job-123", 0, 2048));
 
     assert!(result.is_err());
-    let allocation = state.allocations.get("job-123").unwrap();
+    let allocation = state.get_allocation("job-123").unwrap();
     assert_eq!(allocation.cpu, 1);
     assert_eq!(allocation.memory, 1024);
 }
@@ -201,11 +190,9 @@ fn configure_records_success_observability() {
     let logger = RecordingLogger::default();
     let metrics = RecordingMetrics::default();
     let configurer = make_configurer(logger.clone(), metrics.clone());
-    let mut state = ResourceManagerState::default();
+    let state = ResourceManagerState::default();
 
-    configurer
-        .configure(&mut state, make_job("job-123", 1, 1024))
-        .unwrap();
+    configurer.configure(&state, make_job("job-123", 1, 1024)).unwrap();
 
     let info_entries = logger.info_entries.lock().unwrap();
     assert_eq!(info_entries.len(), 1);
@@ -231,9 +218,9 @@ fn configure_records_failure_observability() {
     let logger = RecordingLogger::default();
     let metrics = RecordingMetrics::default();
     let configurer = make_configurer(logger.clone(), metrics.clone());
-    let mut state = ResourceManagerState::default();
+    let state = ResourceManagerState::default();
 
-    let result = configurer.configure(&mut state, make_job("job-123", 0, 1024));
+    let result = configurer.configure(&state, make_job("job-123", 0, 1024));
 
     assert!(result.is_err());
     let error_entries = logger.error_entries.lock().unwrap();
@@ -260,10 +247,10 @@ fn configure_records_failure_observability() {
 
 fn assert_configuration_fails(job: Job, expected_error: &str) {
     let configurer = make_configurer(Default::default(), Default::default());
-    let mut state = ResourceManagerState::default();
+    let state = ResourceManagerState::default();
 
-    let result = configurer.configure(&mut state, job);
+    let result = configurer.configure(&state, job);
 
     assert_eq!(result.unwrap_err(), expected_error);
-    assert!(state.allocations.is_empty());
+    assert!(state.is_empty());
 }

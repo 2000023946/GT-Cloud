@@ -34,7 +34,7 @@ where
     ///
     /// This prepares configuration state only. Applying limits to a process is
     /// deliberately deferred to the future cgroup/runtime integration.
-    pub fn configure(&self, state: &mut ResourceManagerState, job: Job) -> Result<(), String> {
+    pub fn configure(&self, state: &ResourceManagerState, job: Job) -> Result<(), String> {
         let started_at = Instant::now();
         let job_id = job.id;
 
@@ -62,11 +62,12 @@ where
             cpu: job.resources.cpu,
             memory: job.resources.memory,
             resource_path: self.resource_path_manager.get_path(&job_id),
+            pid: None,
         };
 
         // Insert only after validation so a failed reconfiguration preserves
         // the job's last valid allocation.
-        state.allocations.insert(job_id.clone(), allocation);
+        state.insert_allocation(job_id.clone(), allocation);
 
         let mut fields = HashMap::new();
         fields.insert("job_id".to_string(), job_id);
