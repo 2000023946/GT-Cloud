@@ -1,26 +1,16 @@
-
 #[cfg(target_os = "linux")]
 use libc::{
     clone, CLONE_NEWIPC, CLONE_NEWNS, CLONE_NEWPID, CLONE_NEWUSER, CLONE_NEWUTS, SIGCHLD,
 };
 
 #[cfg(target_os = "linux")]
-use crate::{
-    infrastructure::runtime::start_runtime::helpers::child_process::ChildProcess,
-    observability::observability::Observability,
-    ports::{logger::Logger, metrics::Metrics},
-};
+use crate::infrastructure::runtime::start_runtime::helpers::child_process::ChildProcess;
 
 #[cfg(target_os = "linux")]
-pub fn create_process<L, M>(
-    observability: &Observability<L, M>,
+pub fn create_process(
     stack: &mut Vec<u8>,
     context: ChildProcess,
-) -> Result<u32, String>
-where
-    L: Logger,
-    M: Metrics,
-{
+) -> Result<u32, String> {
     create_process_with(stack, context, |stack_top, flags, context_ptr| unsafe {
         clone(
             ChildProcess::run,
@@ -28,17 +18,14 @@ where
             flags,
             context_ptr,
         )
-    }, || {
-        observability.metrics.increment("runtime.start.failure", 1.0);
     })
 }
 
 #[cfg(target_os = "linux")]
-pub(super) fn create_process_with<T, F, M>(
+pub(super) fn create_process_with<T, F>(
     stack: &mut Vec<u8>,
     context: T,
     clone_fn: F,
-    on_failure: M,
 ) -> Result<u32, String>
 where
     F: FnOnce(
@@ -46,7 +33,6 @@ where
         libc::c_int,
         *mut libc::c_void,
     ) -> libc::pid_t,
-    M: FnOnce(),
 {
     let flags =
         CLONE_NEWPID | CLONE_NEWNS | CLONE_NEWUTS | CLONE_NEWIPC | CLONE_NEWUSER | SIGCHLD;
@@ -66,8 +52,6 @@ where
         unsafe {
             drop(Box::from_raw(context_ptr));
         }
-
-        on_failure();
 
         return Err(std::io::Error::last_os_error().to_string());
     }

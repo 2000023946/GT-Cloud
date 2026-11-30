@@ -480,5 +480,49 @@ mod tests {
         assert!(state.contains_process("job-1"));
         assert!(!state.contains_stack("job-1"));
     }
+    #[test]
+    fn get_all_process_returns_all_job_ids() {
+        let state = RuntimeState::new();
+
+        state.add_process("job-1".to_string(), make_process());
+        state.add_process("job-2".to_string(), make_process());
+        state.add_process("job-3".to_string(), make_process());
+
+        let mut jobs = state.get_all_process().unwrap();
+
+        jobs.sort();
+
+        assert_eq!(
+            jobs,
+            vec![
+                "job-1".to_string(),
+                "job-2".to_string(),
+                "job-3".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn get_all_process_returns_empty_vec_when_no_processes_exist() {
+        let state = RuntimeState::new();
+
+        let jobs = state.get_all_process().unwrap();
+
+        assert!(jobs.is_empty());
+    }
+
+    #[test]
+    fn get_all_process_reflects_removed_processes() {
+        let state = RuntimeState::new();
+
+        state.add_process("job-1".to_string(), make_process());
+        state.add_process("job-2".to_string(), make_process());
+
+        state.remove_process("job-1");
+
+        let jobs = state.get_all_process().unwrap();
+
+        assert_eq!(jobs, vec!["job-2".to_string()]);
+    }
 }
 
