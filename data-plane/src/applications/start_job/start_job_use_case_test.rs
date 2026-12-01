@@ -6,7 +6,6 @@ use std::rc::Rc;
 use crate::applications::start_job::start_job_request::StartJobRequest;
 use crate::applications::start_job::start_job_use_case::StartJobUseCase;
 use crate::domain::job::Job;
-use crate::domain::resource_states::resource_states::ResourceStates;
 use crate::domain::runtime_states::runtime_states::RuntimeStates;
 use crate::ports::i_code_repository::ICodeRepository;
 use crate::ports::resource_manager::ResourceManager;
@@ -58,10 +57,6 @@ impl ResourceManager for MockResourceManager {
 
     fn start(&self, _job: &Job, _pid: u32) -> Result<(), String> {
         self.control.record("resource.start")
-    }
-
-    fn monitor(&self, _job: String) -> Result<ResourceStates, String> {
-        Err("Not implemented".to_string())
     }
 
     fn cleanup(&self, _job: String) -> Result<(), String> {

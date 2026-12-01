@@ -18,10 +18,10 @@ impl ConfigureResources {
     ///
     /// This prepares configuration state only. Applying limits to a process is
     /// deliberately deferred to the future cgroup/runtime integration.
-    pub fn configure(&self, state: &mut ResourceManagerState, job: Job) -> Result<(), String> {
-        let job_id = job.id;
+    pub fn configure(&self, state: &mut ResourceManagerState, job: &Job) -> Result<(), String> {
+        let job_id = &job.id;
 
-        if let Err(message) = validate_job_id(&job_id) {
+        if let Err(message) = validate_job_id(job_id) {
             return Err(message.to_string());
         }
 
@@ -36,12 +36,12 @@ impl ConfigureResources {
         let allocation = ResourceAllocation {
             cpu: job.resources.cpu,
             memory: job.resources.memory,
-            resource_path: self.resource_path_manager.get_path(&job_id),
+            resource_path: self.resource_path_manager.get_path(job_id),
         };
 
         // Insert only after validation so a failed reconfiguration preserves
         // the job's last valid allocation.
-        state.allocations.insert(job_id.clone(), allocation);
+        state.allocations.insert(job_id.to_string(), allocation);
 
         Ok(())
     }
