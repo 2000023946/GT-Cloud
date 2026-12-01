@@ -225,8 +225,8 @@ mod tests {
             name: "test-job".to_string(),
             status: JobStatus::Running,
             resources: Resource {
-                cpu: 1,
-                memory: 128,
+                cpu: 1.0,
+                memory: 128.0,
             },
             network: vec![],
         }

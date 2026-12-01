@@ -33,8 +33,8 @@ fn make_job() -> Job {
         name: "test-job".to_string(),
         status: JobStatus::Running,
         resources: Resource {
-            cpu: 1,
-            memory: 1024,
+            cpu: 1.0,
+            memory: 1024.0,
         },
         network: vec![],
     }

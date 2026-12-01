@@ -64,8 +64,8 @@ fn make_job(id: &str) -> Job {
         name: "performance-test".to_string(),
         status: JobStatus::Running,
         resources: Resource {
-            cpu: 1,
-            memory: 1024,
+            cpu: 1.0,
+            memory: 1024.0,
         },
         network: Vec::<NetworkRule>::new(),
     }

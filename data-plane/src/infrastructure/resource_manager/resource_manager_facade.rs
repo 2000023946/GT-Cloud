@@ -1,86 +1,64 @@
+use std::sync::Mutex;
+
 use crate::{
     domain::{job::Job, resource_states::resource_states::ResourceStates},
     infrastructure::resource_manager::{
         cleanup_resources::cleanup_resources::CleanupResources,
         configure_resources::configure_resources::ConfigureResources,
         helpers::resource_path_manager::ResourcePathManager,
-        monitor_resources::{
-            monitor_resources::MonitorResources,
-            monitor_resources_os_adapter::LinuxResourceMonitorOsAdapter,
-        },
         start_resources::start_resources::StartResources,
         states::resource_manager_state::ResourceManagerState,
+        stop_resources::stop_resources::StopResources,
     },
-    ports::{logger::Logger, metrics::Metrics, resource_manager::ResourceManager},
+    ports::resource_manager::ResourceManager,
 };
 
-pub struct ResourceManagerFacade<L, M>
-where
-    L: Logger,
-    M: Metrics,
-{
-    state: ResourceManagerState,
-    configure: ConfigureResources<L, M>,
-    start: StartResources<L, M>,
-    monitor: MonitorResources<L, M, LinuxResourceMonitorOsAdapter>,
-    cleanup: CleanupResources<L, M>,
+pub struct ResourceManagerFacade {
+    state: Mutex<ResourceManagerState>,
+    configure: ConfigureResources,
+    start: StartResources,
+    stop: StopResources,
+    cleanup: CleanupResources,
 }
 
-impl<L, M> ResourceManagerFacade<L, M>
-where
-    L: Logger + Clone,
-    M: Metrics + Clone,
-{
-    pub fn new(logger: L, metrics: M) -> Self {
+impl ResourceManagerFacade {
+    pub fn new() -> Self {
         Self {
-            state: ResourceManagerState::new(),
+            state: Mutex::new(ResourceManagerState::default()),
             configure: ConfigureResources {
                 resource_path_manager: ResourcePathManager {
                     root: "/var/lib/gt-cloud/resources".to_string(),
                 },
-                logger: logger.clone(),
-                metrics: metrics.clone(),
             },
-            start: StartResources {
-                logger: logger.clone(),
-                metrics: metrics.clone(),
-            },
-            monitor: MonitorResources {
-                logger: logger.clone(),
-                metrics: metrics.clone(),
-                os_adapter: LinuxResourceMonitorOsAdapter,
-            },
-            cleanup: CleanupResources {
-                logger,
-                metrics,
-            },
+            start: StartResources,
+            stop: StopResources,
+            cleanup: CleanupResources,
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn state(&self) -> &ResourceManagerState {
-        &self.state
     }
 }
 
-impl<L, M> ResourceManager for ResourceManagerFacade<L, M>
-where
-    L: Logger + Clone,
-    M: Metrics + Clone,
-{
-    fn configure(&self, job: Job) -> Result<(), String> {
-        self.configure.configure(&self.state, job)
+impl ResourceManager for ResourceManagerFacade {
+    fn configure(&self, job: &Job) -> Result<(), String> {
+        let mut state = self.state.lock().unwrap();
+        self.configure.configure(&mut state, job)
     }
 
     fn start(&self, job: &Job, pid: u32) -> Result<(), String> {
-        self.start.start(&self.state, job, pid)
+        let state = self.state.lock().unwrap();
+        self.start.start(&state, job, pid)
     }
 
-    fn monitor(&self, job: &Job) -> Result<ResourceStates, String> {
-        self.monitor.monitor(&self.state, job)
+    fn monitor(&self, _job_id: String) -> Result<ResourceStates, String> {
+        Err("monitor not yet implemented".to_string())
     }
 
-    fn cleanup(&self, job: &Job) -> Result<(), String> {
-        self.cleanup.cleanup(&self.state, job)
+    fn stop(&self, job_id: String) -> Result<(), String> {
+        let mut state = self.state.lock().unwrap();
+        self.stop.stop(&mut state, job_id)
+    }
+
+    fn cleanup(&self, job_id: String) -> Result<(), String> {
+        let mut state = self.state.lock().unwrap();
+        self.cleanup.cleanup(&mut state, job_id)
     }
 }

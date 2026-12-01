@@ -52,8 +52,8 @@ fn create_job(id: String) -> Job {
         name: id,
         status: JobStatus::Received,
         resources: Resource {
-            cpu: 1,
-            memory: 128,
+            cpu: 1.0,
+            memory: 128.0,
         },
         network: vec![],
     }

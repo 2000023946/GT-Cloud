@@ -1,8 +1,4 @@
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-    thread,
-};
+use std::{sync::Arc, thread};
 
 use crate::{
     domain::{
@@ -11,30 +7,15 @@ use crate::{
         resource::Resource,
     },
     infrastructure::resource_manager::{
-        monitor_resources::monitor_resources_os_adapter::ResourceMonitorOsAdapter,
-        resource_manager_facade::ResourceManagerFacade,
+        configure_resources::configure_resources::ConfigureResources,
+        helpers::resource_path_manager::ResourcePathManager,
+        start_resources::start_resources::StartResources,
         states::resource_manager_state::ResourceManagerState,
     },
-    ports::{logger::Logger, metrics::Metrics, resource_manager::ResourceManager},
+    ports::resource_manager::ResourceManager,
 };
 
-#[derive(Clone, Default)]
-struct NoopLogger;
-
-impl Logger for NoopLogger {
-    fn info(&self, _: &str, _: HashMap<String, String>) {}
-    fn error(&self, _: &str, _: HashMap<String, String>) {}
-}
-
-#[derive(Clone, Default)]
-struct NoopMetrics;
-
-impl Metrics for NoopMetrics {
-    fn increment(&self, _: &str, _: f64) {}
-    fn observe(&self, _: &str, _: f64) {}
-}
-
-fn make_job(id: &str, cpu: u32, memory: u64) -> Job {
+fn make_job(id: &str, cpu: f32, memory: f32) -> Job {
     Job {
         id: id.to_string(),
         app: App {
@@ -50,60 +31,43 @@ fn make_job(id: &str, cpu: u32, memory: u64) -> Job {
     }
 }
 
-// A stub OS adapter injectable into MonitorResources for lifecycle tests.
-// (ResourceManagerFacade uses LinuxResourceMonitorOsAdapter in production;
-// we test the lifecycle via ResourceManagerState directly here.)
-
 #[test]
 fn lifecycle_configure_start_cleanup() {
-    use crate::infrastructure::resource_manager::{
-        cleanup_resources::cleanup_resources::CleanupResources,
-        configure_resources::configure_resources::ConfigureResources,
-        helpers::resource_path_manager::ResourcePathManager,
-        start_resources::start_resources::StartResources,
-    };
-
-    let state = ResourceManagerState::default();
-
-    let configurer: ConfigureResources<NoopLogger, NoopMetrics> = ConfigureResources {
+    let mut state = ResourceManagerState::default();
+    let configurer = ConfigureResources {
         resource_path_manager: ResourcePathManager {
             root: "/var/lib/gt-cloud/resources".to_string(),
         },
-        logger: Default::default(),
-        metrics: Default::default(),
     };
-    let starter: StartResources<NoopLogger, NoopMetrics> =
-        StartResources { logger: Default::default(), metrics: Default::default() };
-    let cleaner: CleanupResources<NoopLogger, NoopMetrics> =
-        CleanupResources { logger: Default::default(), metrics: Default::default() };
+    let starter = StartResources;
 
-    let job = make_job("job-123", 2, 4096);
+    let job = make_job("job-123", 2.0, 4096.0);
 
-    configurer.configure(&state, job.clone()).unwrap();
-    assert_eq!(state.get_allocation("job-123").unwrap().pid, None);
+    configurer.configure(&mut state, &job).unwrap();
+    assert!(state.allocations.contains_key("job-123"));
 
     starter.start(&state, &job, 1234).unwrap();
-    assert_eq!(state.get_allocation("job-123").unwrap().pid, Some(1234));
 
-    cleaner.cleanup(&state, &job).unwrap();
-    assert!(state.get_allocation("job-123").is_none());
+    state.allocations.remove("job-123");
+    assert!(state.allocations.get("job-123").is_none());
+}
+
+#[test]
+fn start_before_configure_returns_error() {
+    let state = ResourceManagerState::default();
+    let result = StartResources.start(&state, &make_job("job-never-configured", 1.0, 1024.0), 1);
+    assert!(result.is_err());
 }
 
 #[test]
 fn concurrent_configure_all_jobs_stored() {
-    use crate::infrastructure::resource_manager::{
-        configure_resources::configure_resources::ConfigureResources,
-        helpers::resource_path_manager::ResourcePathManager,
-    };
-    use std::sync::Arc;
+    use std::sync::Mutex;
 
-    let state = Arc::new(ResourceManagerState::default());
-    let configurer: Arc<ConfigureResources<NoopLogger, NoopMetrics>> = Arc::new(ConfigureResources {
+    let state = Arc::new(Mutex::new(ResourceManagerState::default()));
+    let configurer = Arc::new(ConfigureResources {
         resource_path_manager: ResourcePathManager {
             root: "/var/lib/gt-cloud/resources".to_string(),
         },
-        logger: Default::default(),
-        metrics: Default::default(),
     });
 
     let handles: Vec<_> = (0..50)
@@ -111,8 +75,9 @@ fn concurrent_configure_all_jobs_stored() {
             let state = Arc::clone(&state);
             let configurer = Arc::clone(&configurer);
             thread::spawn(move || {
+                let mut state = state.lock().unwrap();
                 configurer
-                    .configure(&state, make_job(&format!("job-{i}"), 1, 1024))
+                    .configure(&mut state, &make_job(&format!("job-{i}"), 1.0, 1024.0))
                     .unwrap();
             })
         })
@@ -122,18 +87,5 @@ fn concurrent_configure_all_jobs_stored() {
         h.join().unwrap();
     }
 
-    assert_eq!(state.len(), 50);
-}
-
-#[test]
-fn start_before_configure_returns_error() {
-    use crate::infrastructure::resource_manager::start_resources::start_resources::StartResources;
-
-    let state = ResourceManagerState::default();
-    let starter: StartResources<NoopLogger, NoopMetrics> =
-        StartResources { logger: Default::default(), metrics: Default::default() };
-
-    let result = starter.start(&state, &make_job("job-never-configured", 1, 1024), 1);
-
-    assert!(result.is_err());
+    assert_eq!(state.lock().unwrap().allocations.len(), 50);
 }

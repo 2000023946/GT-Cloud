@@ -52,8 +52,8 @@ mod tests {
             name: "runtime-test".to_string(),
             status: JobStatus::Received,
             resources: Resource {
-                cpu: 1,
-                memory: 128,
+                cpu: 1.0,
+                memory: 128.0,
             },
             network: vec![],
         }
@@ -290,8 +290,8 @@ mod tests {
             name: "python-runtime-test".to_string(),
             status: JobStatus::Received,
             resources: Resource {
-                cpu: 1,
-                memory: 128,
+                cpu: 1.0,
+                memory: 128.0,
             },
             network: vec![],
         };

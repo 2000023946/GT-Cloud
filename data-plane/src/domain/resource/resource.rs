@@ -1,5 +1,5 @@
 #[derive(Clone)]
 pub struct Resource {
-    pub cpu: u32,
-    pub memory: u64,
+    pub cpu: f32,
+    pub memory: f32,
 }

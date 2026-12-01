@@ -95,8 +95,8 @@ mod concurrency_tests {
             name: "test-job".to_string(),
             status: JobStatus::Stopped,
             resources: Resource {
-                cpu: 1,
-                memory: 512,
+                cpu: 1.0,
+                memory: 512.0,
             },
             network: Vec::<NetworkRule>::new(),
         }
@@ -284,8 +284,8 @@ mod performance_tests {
             name: "test-job".to_string(),
             status: JobStatus::Stopped,
             resources: Resource {
-                cpu: 1,
-                memory: 512,
+                cpu: 1.0,
+                memory: 512.0,
             },
             network: Vec::<NetworkRule>::new(),
         }

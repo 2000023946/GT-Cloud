@@ -55,8 +55,8 @@ mod tests {
             },
             status: JobStatus::Received,
             resources: Resource {
-                cpu: 1,
-                memory: 128 * 1024 * 1024,
+                cpu: 1.0,
+                memory: (128.0 * 1024.0 * 1024.0),
             },
             network: vec![],
         }

@@ -54,8 +54,8 @@ fn make_job(command: &str) -> Job {
         name: "test-job".to_string(),
         status: JobStatus::Received,
         resources: Resource {
-            cpu: 0,
-            memory: 0,
+            cpu: 0.0,
+            memory: 0.0,
         },
         network: Vec::<NetworkRule>::new(),
     }
