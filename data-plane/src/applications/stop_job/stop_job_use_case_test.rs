@@ -95,10 +95,6 @@ mod tests {
             unreachable!("start should not be called")
         }
 
-        fn monitor(&self, _job_id: String) -> Result<ResourceStates, String> {
-            unreachable!("monitor should not be called")
-        }
-
         fn stop(&self, job_id: String) -> Result<(), String> {
             self.calls.lock().unwrap().push(format!("stop:{job_id}"));
 

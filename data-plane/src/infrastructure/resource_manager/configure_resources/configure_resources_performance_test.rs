@@ -52,7 +52,7 @@ fn configure_resources_performance() {
 
         for id in 0..size {
             configurer
-                .configure(&mut state, make_job(id))
+                .configure(&mut state, &make_job(id))
                 .expect("resource configuration should succeed");
         }
 

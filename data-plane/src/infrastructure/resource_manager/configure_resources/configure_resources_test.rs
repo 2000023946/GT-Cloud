@@ -1,4 +1,3 @@
-
 use crate::{
     domain::{
         app::App,
@@ -20,7 +19,7 @@ fn make_configurer() -> ConfigureResources {
     }
 }
 
-fn make_job(id: &str, cpu: u32, memory: u64) -> Job {
+fn make_job(id: &str, cpu: f32, memory: f32) -> Job {
     Job {
         id: id.to_string(),
         app: App {
@@ -34,10 +33,7 @@ fn make_job(id: &str, cpu: u32, memory: u64) -> Job {
         },
         name: "test-job".to_string(),
         status: JobStatus::Received,
-        resources: Resource {
-            cpu: cpu as f32,
-            memory: memory as f32,
-        },
+        resources: Resource { cpu, memory },
     }
 }
 
@@ -46,15 +42,13 @@ fn configure_stores_valid_allocation() {
     let configurer = make_configurer();
     let mut state = ResourceManagerState::default();
 
-    let result = configurer.configure(&mut state, make_job("job-123", 2, 4096));
+    let result = configurer.configure(&mut state, &make_job("job-123", 2.0, 4096.0));
 
     assert!(result.is_ok());
-    assert_eq!(state.allocations.get("job-123").unwrap().cpu, 2.0);
-    assert_eq!(state.allocations.get("job-123").unwrap().memory, 4096.0);
-    assert_eq!(
-        state.allocations.get("job-123").unwrap().resource_path,
-        "/var/lib/gt-cloud/resources/job-123"
-    );
+    let alloc = state.allocations.get("job-123").unwrap();
+    assert_eq!(alloc.cpu, 2.0);
+    assert_eq!(alloc.memory, 4096.0);
+    assert_eq!(alloc.resource_path, "/var/lib/gt-cloud/resources/job-123");
 }
 
 #[test]
@@ -62,12 +56,8 @@ fn configure_stores_multiple_jobs_separately() {
     let configurer = make_configurer();
     let mut state = ResourceManagerState::default();
 
-    configurer
-        .configure(&mut state, make_job("job-1", 1, 1024))
-        .unwrap();
-    configurer
-        .configure(&mut state, make_job("job-2", 2, 2048))
-        .unwrap();
+    configurer.configure(&mut state, &make_job("job-1", 1.0, 1024.0)).unwrap();
+    configurer.configure(&mut state, &make_job("job-2", 2.0, 2048.0)).unwrap();
 
     assert_eq!(state.allocations.len(), 2);
     assert_eq!(state.allocations.get("job-1").unwrap().cpu, 1.0);
@@ -79,33 +69,29 @@ fn configure_replaces_existing_valid_allocation() {
     let configurer = make_configurer();
     let mut state = ResourceManagerState::default();
 
-    configurer
-        .configure(&mut state, make_job("job-123", 1, 1024))
-        .unwrap();
-    configurer
-        .configure(&mut state, make_job("job-123", 4, 8192))
-        .unwrap();
+    configurer.configure(&mut state, &make_job("job-123", 1.0, 1024.0)).unwrap();
+    configurer.configure(&mut state, &make_job("job-123", 4.0, 8192.0)).unwrap();
 
-    let allocation = state.allocations.get("job-123").unwrap();
+    let alloc = state.allocations.get("job-123").unwrap();
     assert_eq!(state.allocations.len(), 1);
-    assert_eq!(allocation.cpu, 4.0);
-    assert_eq!(allocation.memory, 8192.0);
+    assert_eq!(alloc.cpu, 4.0);
+    assert_eq!(alloc.memory, 8192.0);
 }
 
 #[test]
 fn configure_rejects_empty_job_id() {
-    assert_configuration_fails(make_job("", 1, 1024), "Job ID cannot be empty");
+    assert_configuration_fails(&make_job("", 1.0, 1024.0), "Job ID cannot be empty");
 }
 
 #[test]
 fn configure_rejects_whitespace_job_id() {
-    assert_configuration_fails(make_job("   ", 1, 1024), "Job ID cannot be empty");
+    assert_configuration_fails(&make_job("   ", 1.0, 1024.0), "Job ID cannot be empty");
 }
 
 #[test]
 fn configure_rejects_unsafe_job_id() {
     assert_configuration_fails(
-        make_job("../job/123", 1, 1024),
+        &make_job("../job/123", 1.0, 1024.0),
         "Job ID may contain only letters, numbers, hyphens, and underscores",
     );
 }
@@ -113,7 +99,7 @@ fn configure_rejects_unsafe_job_id() {
 #[test]
 fn configure_rejects_zero_cpu() {
     assert_configuration_fails(
-        make_job("job-123", 0, 1024),
+        &make_job("job-123", 0.0, 1024.0),
         "CPU allocation must be greater than zero",
     );
 }
@@ -121,7 +107,7 @@ fn configure_rejects_zero_cpu() {
 #[test]
 fn configure_rejects_zero_memory() {
     assert_configuration_fails(
-        make_job("job-123", 1, 0),
+        &make_job("job-123", 1.0, 0.0),
         "Memory allocation must be greater than zero",
     );
 }
@@ -131,20 +117,16 @@ fn failed_reconfiguration_preserves_previous_allocation() {
     let configurer = make_configurer();
     let mut state = ResourceManagerState::default();
 
-    configurer
-        .configure(&mut state, make_job("job-123", 1, 1024))
-        .unwrap();
-
-    let result = configurer.configure(&mut state, make_job("job-123", 0, 2048));
+    configurer.configure(&mut state, &make_job("job-123", 1.0, 1024.0)).unwrap();
+    let result = configurer.configure(&mut state, &make_job("job-123", 0.0, 2048.0));
 
     assert!(result.is_err());
-
-    let allocation = state.allocations.get("job-123").unwrap();
-    assert_eq!(allocation.cpu, 1.0);
-    assert_eq!(allocation.memory, 1024.0);
+    let alloc = state.allocations.get("job-123").unwrap();
+    assert_eq!(alloc.cpu, 1.0);
+    assert_eq!(alloc.memory, 1024.0);
 }
 
-fn assert_configuration_fails(job: Job, expected_error: &str) {
+fn assert_configuration_fails(job: &Job, expected_error: &str) {
     let configurer = make_configurer();
     let mut state = ResourceManagerState::default();
 
