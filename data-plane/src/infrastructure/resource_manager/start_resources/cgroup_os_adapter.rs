@@ -8,6 +8,7 @@ pub trait CgroupOsAdapter {
 }
 
 /// Production implementation — writes to the real cgroup v2 filesystem.
+#[derive(Clone)]
 pub struct LinuxCgroupOsAdapter;
 
 impl CgroupOsAdapter for LinuxCgroupOsAdapter {
