@@ -1,4 +1,7 @@
 pub mod cgroup_os_adapter;
 pub mod start_resources;
 #[cfg(test)]
-mod start_resources_test;
+pub mod start_resources_test;
+
+#[cfg(test)]
+pub mod cgroups_os_adapter_test;

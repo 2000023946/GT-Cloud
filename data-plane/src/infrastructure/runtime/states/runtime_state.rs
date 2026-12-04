@@ -124,14 +124,6 @@ impl RuntimeState {
         let stacks = self.stacks.read().unwrap();
         stacks.len()
     }
-    pub fn save_status(&self, job_id: String, status: RuntimeStates) {
-        let mut statuses = self.statuses.write().unwrap();
-        statuses.insert(job_id, status);
-    }
-    pub fn get_status(&self, job_id: &str) -> Option<RuntimeStates> {
-        let statuses = self.statuses.read().unwrap();
-        statuses.get(job_id).cloned()
-    }
     pub fn get_all_process(&self) -> Result<Vec<String>, String> {
         let processes = self.processes.read()
             .map_err(|e| e.to_string())?;

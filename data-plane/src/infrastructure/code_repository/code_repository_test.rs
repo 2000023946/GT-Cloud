@@ -4,7 +4,7 @@ mod tests {
     use crate::infrastructure::code_repository::code_repository::CodeRepository;
     use super::*;
     use std::{fs, path::PathBuf};
-
+    use crate::ports::i_code_repository::ICodeRepository;
     fn test_path(name: &str) -> String {
         let mut path = std::env::temp_dir();
         path.push(format!("code_repository_test_{}_{}", std::process::id(), name));

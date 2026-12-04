@@ -4,7 +4,8 @@ mod tests {
     use std::sync::Arc;
     use std::thread;
 
-    use crate::infrastructure::runtime::states::process_state::ProcessState;
+    use crate::domain::runtime_states::runtime_states::RuntimeStates;
+use crate::infrastructure::runtime::states::process_state::ProcessState;
     use crate::infrastructure::runtime::states::runtime_state::RuntimeState;
 
     fn make_process() -> ProcessState {
@@ -524,5 +525,6 @@ mod tests {
 
         assert_eq!(jobs, vec!["job-2".to_string()]);
     }
+
 }
 

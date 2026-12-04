@@ -15,6 +15,9 @@ impl WorkingDirectoryManager {
     pub fn get_directory(&self, job_id: &str) -> String {
         format!("{}/{}", self.root, job_id)
     }
+    pub fn get_resource_root(&self) -> String {
+        self.root.clone() + "/resource"
+    }
 
     pub fn create_directory(&self, job_id: &str) -> io::Result<String> {
         let directory = self.get_directory(job_id);
