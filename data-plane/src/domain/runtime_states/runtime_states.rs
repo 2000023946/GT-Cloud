@@ -1,4 +1,6 @@
 #[derive(Clone)]
+#[derive(PartialEq)]
+#[derive(Debug)]
 pub enum RuntimeStates {
     Running,
     Exited { code: i32 },
