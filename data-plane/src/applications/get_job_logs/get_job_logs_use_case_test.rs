@@ -1,10 +1,15 @@
-
 #[cfg(test)]
 mod tests {
-    use crate::{applications::get_job_logs::{get_job_logs_request::GetJobLogsRequest, get_job_logs_use_case::GetJobLogsUseCase}, infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager, ports::i_logs_reader::ILogsReader};
-
-use super::*;
-    use std::sync::Mutex;
+    use super::*;
+    use crate::{
+        applications::get_job_logs::{
+            get_job_logs_request::GetJobLogsRequest,
+            get_job_logs_use_case::GetJobLogsUseCase,
+        },
+        infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager,
+        ports::i_logs_reader::ILogsReader,
+    };
+    use std::sync::{Arc, Mutex};
 
     struct MockLogsReader {
         stdout_result: Result<String, String>,
@@ -35,12 +40,12 @@ use super::*;
     fn create_mock(
         stdout: Result<String, String>,
         stderr: Result<String, String>,
-    ) -> MockLogsReader {
-        MockLogsReader {
+    ) -> Arc<MockLogsReader> {
+        Arc::new(MockLogsReader {
             stdout_result: stdout,
             stderr_result: stderr,
             calls: Mutex::new(Vec::new()),
-        }
+        })
     }
 
     #[test]
@@ -51,8 +56,8 @@ use super::*;
         );
 
         let use_case = GetJobLogsUseCase::new(
-            WorkingDirectoryManager::new(),
-            logs_reader,
+            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&logs_reader),
         );
 
         let request = GetJobLogsRequest {
@@ -66,16 +71,13 @@ use super::*;
         assert_eq!(response.stdout, "Application started");
         assert_eq!(response.stderr, "No errors");
 
-        let calls = use_case.logs_reader.calls.lock().unwrap();
+        let calls = logs_reader.calls.lock().unwrap();
 
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[0].0, "stderr");
         assert_eq!(calls[1].0, "stdout");
 
-        assert_eq!(
-            calls[0].1,
-            "/tmp/working_directory/job-123"
-        );
+        assert_eq!(calls[0].1, "/tmp/working_directory/job-123");
         assert_eq!(calls[1].1, calls[0].1);
     }
 
@@ -87,8 +89,8 @@ use super::*;
         );
 
         let use_case = GetJobLogsUseCase::new(
-            WorkingDirectoryManager::new(),
-            logs_reader,
+            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&logs_reader),
         );
 
         let request = GetJobLogsRequest {
@@ -111,8 +113,8 @@ use super::*;
         );
 
         let use_case = GetJobLogsUseCase::new(
-            WorkingDirectoryManager::new(),
-            logs_reader,
+            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&logs_reader),
         );
 
         let request = GetJobLogsRequest {
@@ -126,7 +128,7 @@ use super::*;
         assert_eq!(response.stdout, "");
         assert_eq!(response.stderr, "");
 
-        let calls = use_case.logs_reader.calls.lock().unwrap();
+        let calls = logs_reader.calls.lock().unwrap();
 
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[0].0, "stderr");
@@ -141,8 +143,8 @@ use super::*;
         );
 
         let use_case = GetJobLogsUseCase::new(
-            WorkingDirectoryManager::new(),
-            logs_reader,
+            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&logs_reader),
         );
 
         let request = GetJobLogsRequest {
@@ -156,7 +158,7 @@ use super::*;
         assert_eq!(response.stdout, "");
         assert_eq!(response.stderr, "");
 
-        let calls = use_case.logs_reader.calls.lock().unwrap();
+        let calls = logs_reader.calls.lock().unwrap();
 
         // stdout should never be called when stderr fails.
         assert_eq!(calls.len(), 1);
@@ -171,8 +173,8 @@ use super::*;
         );
 
         let use_case = GetJobLogsUseCase::new(
-            WorkingDirectoryManager::new(),
-            logs_reader,
+            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&logs_reader),
         );
 
         let request = GetJobLogsRequest {
@@ -187,7 +189,7 @@ use super::*;
         assert_eq!(response.stderr, "");
 
         // Neither log reader should be called.
-        let calls = use_case.logs_reader.calls.lock().unwrap();
+        let calls = logs_reader.calls.lock().unwrap();
         assert!(calls.is_empty());
     }
 }

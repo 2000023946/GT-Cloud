@@ -36,6 +36,9 @@ use super::*;
         let temp = tempdir().unwrap();
         let path = temp.path().join("memory.max");
 
+        // Simulate an existing cgroup control file.
+        fs::write(&path, "").unwrap();
+
         let adapter = LinuxCgroupOsAdapter;
         let result = adapter.write_file(path.to_str().unwrap(), "512");
 
@@ -52,7 +55,9 @@ use super::*;
         let result = adapter.write_file(path.to_str().unwrap(), "512");
 
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Failed to write cgroup file"));
+
+        let error = result.unwrap_err();
+        assert!(error.contains("OPEN FAILED"));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-mod api;
+mod app;
 mod applications;
 mod bootstrap;
 mod domain;

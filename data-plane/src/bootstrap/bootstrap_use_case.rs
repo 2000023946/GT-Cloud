@@ -1,0 +1,64 @@
+use std::sync::Arc;
+
+use crate::{applications::{get_job_logs::{ get_job_logs_use_case::GetJobLogsUseCase}, get_job_resources::get_job_resources_use_case::GetJobResourcesUseCase, get_jobs::get_jobs_use_case::GetJobsUseCase, start_job::start_job_use_case::StartJobUseCase, stop_job::stop_job_use_case::StopJobUseCase}, infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager, ports::{i_code_repository::ICodeRepository, i_logs_reader::ILogsReader, i_resource_reader::IResourceReader, resource_manager::ResourceManager, runtime::Runtime}};
+
+pub struct BootstrapUseCase<
+    RM: ResourceManager, 
+    R: Runtime, 
+    C: ICodeRepository, 
+    L: ILogsReader,
+    RR: IResourceReader
+> 
+{
+    pub start_job_use_case: StartJobUseCase<RM, R, C>,
+    pub stop_job_use_case: StopJobUseCase<R, RM, C>,
+    pub get_jobs_use_case: GetJobsUseCase<R>,
+    pub get_job_logs_use_case: GetJobLogsUseCase<L>,
+    pub get_job_resources_use_case: GetJobResourcesUseCase<RR>
+}
+
+impl<
+    RM: ResourceManager, 
+    R: Runtime, 
+    C: ICodeRepository, 
+    L: ILogsReader, 
+    RR: IResourceReader
+>  BootstrapUseCase<RM, R, C, L, RR> {
+    pub fn new(
+        resource_manager: Arc<RM>, 
+        runtime_manager: Arc<R>,
+        code_repository: Arc<C>,
+        logs_reader: Arc<L>,
+        directory_manager: Arc<WorkingDirectoryManager>,
+        resource_reader: Arc<RR>
+    ) -> Self {
+        let start_job_use_case = StartJobUseCase::new(
+            Arc::clone(&resource_manager), 
+            Arc::clone(&runtime_manager), 
+            Arc::clone(&code_repository)
+        );
+        let stop_job_use_case = StopJobUseCase{
+            runtime_manager: Arc::clone(&runtime_manager), 
+            resource_manager: Arc::clone(&resource_manager), 
+            code_repo: Arc::clone(&code_repository), 
+            directory_manager: Arc::clone(&directory_manager)
+        };
+        let get_jobs_use_case = GetJobsUseCase{
+            runtime: Arc::clone(&runtime_manager)
+        };
+        let get_job_logs_use_case = GetJobLogsUseCase{
+            directory_manager: Arc::clone(&directory_manager), 
+            logs_reader: Arc::clone(&logs_reader)
+        };
+        let get_job_resources_use_case = GetJobResourcesUseCase{
+            resource_reader: Arc::clone(&resource_reader)
+        };
+        Self {
+            start_job_use_case, 
+            stop_job_use_case, 
+            get_job_logs_use_case, 
+            get_job_resources_use_case, 
+            get_jobs_use_case
+        }
+    }
+}

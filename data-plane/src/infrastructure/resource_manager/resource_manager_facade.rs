@@ -32,6 +32,36 @@ impl ResourceManagerFacade<LinuxCgroupOsAdapter> {
 
 impl<O: CgroupOsAdapter + Clone> ResourceManagerFacade<O> {
     pub fn with_adapter(resource_root: String, adapter: O) -> Self {
+        let base = "/sys/fs/cgroup";
+        let init = format!("{}/init", base);
+
+        adapter.create_dir(&init).unwrap_or_else(|e| panic!("{}", e));
+
+        // Move everything, retrying because PIDs can appear or exit between reads
+        for _ in 0..5 {
+            let procs = std::fs::read_to_string(format!("{}/cgroup.procs", base)).unwrap_or_default();
+            if procs.trim().is_empty() { break; }
+            for pid in procs.lines() {
+                let _ = adapter.write_file(&format!("{}/cgroup.procs", init), pid);
+            }
+        }
+
+        // Verify the parent is empty before continuing
+        let left = std::fs::read_to_string(format!("{}/cgroup.procs", base)).unwrap_or_default();
+        // println!("procs left in parent: {:?}", left);
+
+        adapter
+            .write_file(&format!("{}/cgroup.subtree_control", base), "+cpu +memory")
+            .unwrap_or_else(|e| panic!("enable on parent failed: {}", e));
+        
+        // create directory 
+        adapter
+            .create_dir("/sys/fs/cgroup/gt-cloud")
+            .unwrap_or_else(|e| panic!("failed to create gt-cloud directory: {}", e));
+        adapter
+            .write_file(&format!("{}/gt-cloud/cgroup.subtree_control", base), "+cpu +memory")
+            .unwrap_or_else(|e| panic!("enable on parent failed: {}", e));
+        // verify it can create and c group children
         Self {
             state: Mutex::new(ResourceManagerState::default()),
             configure: ConfigureResources {

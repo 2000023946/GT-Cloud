@@ -10,3 +10,4 @@ COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 
 CMD ["sh", "-c", "cargo llvm-cov clean && cargo llvm-cov --workspace --all-features --ignore-filename-regex '.*_test\\.rs$' --fail-under-lines 95 -- --skip performance --test-threads=1"]
+# CMD ["cargo", "test", "app_concurrent_test", "--", "--nocapture"]

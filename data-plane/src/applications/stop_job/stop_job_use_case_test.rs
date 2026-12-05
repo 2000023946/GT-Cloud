@@ -1,4 +1,3 @@
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -6,17 +5,20 @@ mod tests {
         applications::stop_job::{
             stop_job_request::StopJobRequest,
             stop_job_use_case::StopJobUseCase,
-        }, domain::{
+        },
+        domain::{
             job::Job,
             resource_states::resource_states::ResourceStates,
             runtime_states::runtime_states::RuntimeStates,
-        }, infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager, ports::{
+        },
+        infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager,
+        ports::{
             i_code_repository::ICodeRepository,
             resource_manager::ResourceManager,
             runtime::Runtime,
         },
     };
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
 
     struct MockRuntime {
         stop_error: Option<String>,
@@ -64,9 +66,9 @@ mod tests {
                 None => Ok(()),
             }
         }
-        
+
         fn get_jobs(&self) -> Result<Vec<String>, String> {
-            todo!()
+            unreachable!("get_jobs should not be called")
         }
     }
 
@@ -150,18 +152,18 @@ mod tests {
         resource_cleanup_error: Option<String>,
         code_delete_error: Option<String>,
     ) -> StopJobUseCase<MockRuntime, MockResourceManager, MockCodeRepository> {
-        StopJobUseCase {
-            runtime_manager: MockRuntime::new(
+        StopJobUseCase::new(
+            Arc::new(MockRuntime::new(
                 runtime_stop_error,
                 runtime_cleanup_error,
-            ),
-            resource_manager: MockResourceManager::new(
+            )),
+            Arc::new(MockResourceManager::new(
                 resource_stop_error,
                 resource_cleanup_error,
-            ),
-            code_repo: MockCodeRepository::new(code_delete_error),
-            directory_manager: WorkingDirectoryManager::new(),
-        }
+            )),
+            Arc::new(MockCodeRepository::new(code_delete_error)),
+            Arc::new(WorkingDirectoryManager::new()),
+        )
     }
 
     fn request() -> StopJobRequest {
@@ -278,7 +280,10 @@ mod tests {
             let response = use_case.execute(request());
 
             assert!(response.is_error, "{name}: expected error response");
-            assert!(!response.is_success, "{name}: expected unsuccessful response");
+            assert!(
+                !response.is_success,
+                "{name}: expected unsuccessful response"
+            );
 
             assert_eq!(
                 *use_case.runtime_manager.calls.lock().unwrap(),
