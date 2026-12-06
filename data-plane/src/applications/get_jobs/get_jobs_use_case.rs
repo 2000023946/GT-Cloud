@@ -1,19 +1,23 @@
-use crate::{applications::get_jobs::get_jobs_response::GetJobsResponse, ports::runtime::Runtime};
+use std::sync::Arc;
+
+use crate::{
+    applications::get_jobs::get_jobs_response::GetJobsResponse,
+    ports::runtime::Runtime,
+};
 
 pub struct GetJobsUseCase<R: Runtime> {
-    pub runtime: R
+    pub runtime: Arc<R>,
 }
 
 impl<R: Runtime> GetJobsUseCase<R> {
-    pub fn exeucte(&self) -> GetJobsResponse {
-        //check all the jbos from theruntime and return that list basically
+    pub fn new(runtime: Arc<R>) -> Self {
+        Self { runtime }
+    }
+
+    pub fn execute(&self) -> GetJobsResponse {
         match self.runtime.get_jobs() {
-            Ok(jobs) => {
-                return GetJobsResponse::success(jobs);
-            }
-            Err(err) => {
-                return GetJobsResponse::error(err.to_string())
-            }
+            Ok(jobs) => GetJobsResponse::success(jobs),
+            Err(err) => GetJobsResponse::error(err.to_string()),
         }
     }
 }

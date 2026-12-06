@@ -1,12 +1,11 @@
 
 use super::*;
-use std::cell::RefCell;
-use std::rc::Rc;
+
+use std::sync::{Arc, Mutex};
 
 use crate::applications::start_job::start_job_request::StartJobRequest;
 use crate::applications::start_job::start_job_use_case::StartJobUseCase;
 use crate::domain::job::Job;
-use crate::domain::runtime_states::runtime_states::RuntimeStates;
 use crate::ports::i_code_repository::ICodeRepository;
 use crate::ports::resource_manager::ResourceManager;
 use crate::ports::runtime::Runtime;
@@ -14,13 +13,13 @@ use crate::ports::runtime::Runtime;
 // Shared mock state
 #[derive(Clone)]
 struct MockControl {
-    events: Rc<RefCell<Vec<&'static str>>>,
+    events: Arc<Mutex<Vec<&'static str>>>,
     fail_at: Option<&'static str>,
 }
 
 impl MockControl {
     fn record(&self, event: &'static str) -> Result<(), String> {
-        self.events.borrow_mut().push(event);
+        self.events.lock().unwrap().push(event);
 
         if self.fail_at == Some(event) {
             return Err(format!("{} failed", event));
@@ -39,9 +38,9 @@ impl ICodeRepository for MockCodeRepository {
     fn create(&self, _code: Vec<u8>, _path: String) -> Result<(), String> {
         self.control.record("repository.create")
     }
-    
-    fn delete(&self, path: String) -> Result<(), String> {
-        todo!()
+
+    fn delete(&self, _path: String) -> Result<(), String> {
+        Err("Not implemented".to_string())
     }
 }
 
@@ -62,6 +61,7 @@ impl ResourceManager for MockResourceManager {
     fn cleanup(&self, _job: String) -> Result<(), String> {
         Err("Not implemented".to_string())
     }
+
     fn stop(&self, _job: String) -> Result<(), String> {
         Err("Not implemented".to_string())
     }
@@ -86,8 +86,6 @@ impl Runtime for MockRuntimeManager {
         Ok(12345)
     }
 
-
-
     fn stop(&self, _job: String) -> Result<(), String> {
         Err("Not implemented".to_string())
     }
@@ -95,9 +93,9 @@ impl Runtime for MockRuntimeManager {
     fn cleanup(&self, _job: String) -> Result<(), String> {
         Err("Not implemented".to_string())
     }
-    
+
     fn get_jobs(&self) -> Result<Vec<String>, String> {
-        todo!()
+        Err("Not implemented".to_string())
     }
 }
 
@@ -110,26 +108,26 @@ fn create_test_use_case(
         MockRuntimeManager,
         MockCodeRepository,
     >,
-    Rc<RefCell<Vec<&'static str>>>,
+    Arc<Mutex<Vec<&'static str>>>,
 ) {
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = Arc::new(Mutex::new(Vec::new()));
 
     let control = MockControl {
-        events: events.clone(),
+        events: Arc::clone(&events),
         fail_at,
     };
 
-    let resource_manager = MockResourceManager {
+    let resource_manager = Arc::new(MockResourceManager {
         control: control.clone(),
-    };
+    });
 
-    let runtime_manager = MockRuntimeManager {
+    let runtime_manager = Arc::new(MockRuntimeManager {
         control: control.clone(),
-    };
+    });
 
-    let code_repository = MockCodeRepository {
+    let code_repository = Arc::new(MockCodeRepository {
         control,
-    };
+    });
 
     let use_case = StartJobUseCase::new(
         resource_manager,
@@ -166,7 +164,7 @@ fn assert_failure(
     assert_eq!(response.message, format!("{} failed", fail_at));
 
     assert_eq!(
-        *events.borrow(),
+        *events.lock().unwrap(),
         expected_events
     );
 }
@@ -175,9 +173,7 @@ fn assert_failure(
 fn test_start_job_repository_failure() {
     assert_failure(
         "repository.create",
-        vec![
-            "repository.create",
-        ],
+        vec!["repository.create"],
     );
 }
 
@@ -260,7 +256,7 @@ fn test_start_job_success() {
     );
 
     assert_eq!(
-        *events.borrow(),
+        *events.lock().unwrap(),
         vec![
             "repository.create",
             "resource.configure",

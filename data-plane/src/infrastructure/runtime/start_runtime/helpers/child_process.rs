@@ -56,7 +56,7 @@ impl ChildProcess {
     /// C entry point used by the runtime.
     pub extern "C" fn run(arg: *mut libc::c_void) -> libc::c_int {
         if arg.is_null() {
-            eprintln!("ChildProcess received a null context");
+            // eprintln!("ChildProcess received a null context");
             return 127;
         }
 
@@ -75,35 +75,45 @@ impl ChildProcess {
         context: Box<ChildProcess>,
         executor: &dyn ProcessExecutor,
     ) -> libc::c_int {
+        // println!("[ChildProcess] Program: {:?}", context.program);
+        // println!("[ChildProcess] Args: {:?}", context.args);
+
         let log_directory = context
             .working_directory
             .as_deref()
             .unwrap_or(".");
 
+        // println!("[ChildProcess] Working directory: {}", log_directory);
+
         let stdout_path = Path::new(log_directory).join("stdout.txt");
         let stderr_path = Path::new(log_directory).join("stderr.txt");
 
+        // println!("[ChildProcess] stdout path: {:?}", stdout_path);
+        // println!("[ChildProcess] stderr path: {:?}", stderr_path);
+
         let stdout_file = match create_log_file(&stdout_path) {
-            Ok(file) => file,
+            Ok(file) => {
+                // println!("[ChildProcess] Successfully created stdout file");
+                file
+            },
             Err(error) => {
-                eprintln!(
-                    "Failed to create stdout log {:?}: {}",
-                    stdout_path, error
-                );
+                // println!("[ChildProcess] Failed to create stdout file: {}", error);
                 return 127;
             }
         };
 
         let stderr_file = match create_log_file(&stderr_path) {
-            Ok(file) => file,
+            Ok(file) => {
+                // println!("[ChildProcess] Successfully created stderr file");
+                file
+            },
             Err(error) => {
-                eprintln!(
-                    "Failed to create stderr log {:?}: {}",
-                    stderr_path, error
-                );
+                // println!("[ChildProcess] Failed to create stderr file: {}", error);
                 return 127;
             }
         };
+
+        // println!("[ChildProcess] Passing stdout and stderr files to executor");
 
         match executor.execute(
             &context.program,
@@ -113,14 +123,20 @@ impl ChildProcess {
             stdout_file,
             stderr_file,
         ) {
-            Ok(()) => 0,
+            Ok(()) => {
+                // println!("[ChildProcess] Executor returned successfully");
+                0
+            },
             Err(error) => {
+                // println!("[ChildProcess] Executor failed: {}", error);
+
                 append_exec_error(
                     &stderr_path,
                     &context.program,
                     &context.args,
                     &error,
                 );
+
                 127
             }
         }

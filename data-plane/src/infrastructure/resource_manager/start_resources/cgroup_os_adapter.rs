@@ -1,3 +1,5 @@
+use std::io::Write;
+
 /// Abstraction over cgroup filesystem operations.
 ///
 /// Allows unit tests to inject a mock without touching real /sys/fs/cgroup.
@@ -17,9 +19,16 @@ impl CgroupOsAdapter for LinuxCgroupOsAdapter {
             .map_err(|e| format!("Failed to create cgroup dir {}: {}", path, e))
     }
 
+
     fn write_file(&self, path: &str, content: &str) -> Result<(), String> {
-        std::fs::write(path, content)
-            .map_err(|e| format!("Failed to write cgroup file {}: {}", path, e))
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .map_err(|e| format!("OPEN FAILED: {}", e))?;
+
+        file.write_all(content.as_bytes())
+            .map_err(|e| format!("WRITE FAILED: {}", e))?;
+        Ok(())
     }
 
     fn remove_dir(&self, path: &str) -> Result<(), String> {

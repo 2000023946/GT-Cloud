@@ -1,12 +1,41 @@
-use crate::{applications::get_job_resources::{get_job_resources_request::GetJobResourcesRequest, get_job_resources_response::GetJobResourcesResponse}, ports::resource_manager::ResourceManager};
+use std::sync::Arc;
 
-pub struct GetJobResourcesUseCase<R: ResourceManager> {
-    pub resource_manager: R
+use crate::{
+    applications::get_job_resources::{
+        get_job_resources_request::GetJobResourcesRequest,
+        get_job_resources_response::GetJobResourcesResponse,
+    },
+    ports::i_resource_reader::IResourceReader,
+};
+
+pub struct GetJobResourcesUseCase<R: IResourceReader> {
+    pub resource_reader: Arc<R>,
 }
 
-impl<R: ResourceManager> GetJobResourcesUseCase<R> {
-    pub fn execute(&self, _request: GetJobResourcesRequest) -> GetJobResourcesResponse {
-        GetJobResourcesResponse::error("resource monitoring is not supported".to_string())
+impl<R: IResourceReader> GetJobResourcesUseCase<R> {
+    pub fn new(resource_reader: Arc<R>) -> Self {
+        Self { resource_reader }
+    }
+
+    pub fn execute(&self, request: GetJobResourcesRequest) -> GetJobResourcesResponse {
+        let resource_path = format!(
+            "/sys/fs/cgroup/gt-cloud/{}",
+            request.job_id
+        );
+
+        let cpu_usage = match self.resource_reader.read_cpu(resource_path.clone()) {
+            Ok(value) => value,
+            Err(error) => return GetJobResourcesResponse::error(error),
+        };
+
+        let memory_usage = match self.resource_reader.read_memory(resource_path) {
+            Ok(value) => value,
+            Err(error) => return GetJobResourcesResponse::error(error),
+        };
+
+        GetJobResourcesResponse::success(
+            cpu_usage as f32,
+            memory_usage as f32,
+        )
     }
 }
-

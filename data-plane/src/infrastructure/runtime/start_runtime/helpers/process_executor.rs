@@ -59,6 +59,7 @@ impl ProcessExecutor for LinuxProcessExecutor {
 
         // Successful exec replaces this process.
         // If exec fails, it returns an io::Error.
-        Err(command.exec())
+        command.status()?;
+        Ok(())
     }
 }
