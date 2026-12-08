@@ -9,10 +9,22 @@ import (
 
 type HttpAdapter struct {
 	diskManager application.IDiskManager
+	client *http.Client
+}
+
+func New(diskManager application.IDiskManager, client *http.Client) *HttpAdapter {
+	return &HttpAdapter{diskManager: diskManager, client: client}
+}
+
+func (s *HttpAdapter) httpClient() *http.Client {
+	if s.client != nil {
+		return s.client
+	}
+	return http.DefaultClient
 }
 
 func (s *HttpAdapter) Post(url string, contentType string, body io.Reader) (application.HttpResponse, error) {
-	response, err := http.Post(url, contentType, body)
+	response, err := s.httpClient().Post(url, contentType, body)
 	if err != nil {
 		return application.HttpResponse{}, err
 	}
@@ -28,7 +40,7 @@ func (s *HttpAdapter) Post(url string, contentType string, body io.Reader) (appl
 }
 
 func (s *HttpAdapter) Get(url string) (application.HttpResponse, error) {
-	response, err := http.Get(url)
+	response, err := s.httpClient().Get(url)
 	if err != nil {
 		return application.HttpResponse{}, err
 	}
@@ -52,7 +64,7 @@ func (s *HttpAdapter) Delete(url string) (application.HttpResponse, error) {
 		return application.HttpResponse{}, err
 	}
 
-	response, err := http.DefaultClient.Do(request)
+	response, err := s.httpClient().Do(request)
 	if err != nil {
 		return application.HttpResponse{}, err
 	}
