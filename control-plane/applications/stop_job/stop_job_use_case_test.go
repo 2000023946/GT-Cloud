@@ -20,7 +20,7 @@ func TestStopJobUseCaseSuccess(t *testing.T) {
 		codeRepo:    codeRepo,
 	}
 
-	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+	response := useCase.Execute(StopJobRequest{JobID: "job-123"})
 
 	if !response.IsSuccess {
 		t.Errorf("expected IsSuccess to be true")
@@ -70,7 +70,7 @@ func TestStopJobUseCaseDataPlaneError(t *testing.T) {
 		codeRepo:    codeRepo,
 	}
 
-	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+	response := useCase.Execute(StopJobRequest{JobID: "job-123"})
 
 	if response.IsSuccess || !response.IsError {
 		t.Errorf("expected an error response")
@@ -102,7 +102,7 @@ func TestStopJobUseCaseGetRepositoryError(t *testing.T) {
 		codeRepo:    codeRepo,
 	}
 
-	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+	response := useCase.Execute(StopJobRequest{JobID: "job-123"})
 
 	if response.IsSuccess || !response.IsError {
 		t.Errorf("expected an error response")
@@ -134,7 +134,7 @@ func TestStopJobUseCaseCodeRepositoryError(t *testing.T) {
 		codeRepo:    codeRepo,
 	}
 
-	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+	response := useCase.Execute(StopJobRequest{JobID: "job-123"})
 
 	if response.IsSuccess || !response.IsError {
 		t.Errorf("expected an error response")
@@ -170,7 +170,7 @@ func TestStopJobUseCaseServiceRepositoryDeleteError(t *testing.T) {
 		codeRepo:    codeRepo,
 	}
 
-	response := useCase.execute(StopJobRequest{JobID: "job-123"})
+	response := useCase.Execute(StopJobRequest{JobID: "job-123"})
 
 	if response.IsSuccess || !response.IsError {
 		t.Errorf("expected an error response")
@@ -190,5 +190,23 @@ func TestStopJobUseCaseServiceRepositoryDeleteError(t *testing.T) {
 
 	if repo.DeleteMethod.CallCount != 1 {
 		t.Errorf("expected 1 service repository Delete call, got %d", repo.DeleteMethod.CallCount)
+	}
+}
+
+func TestNewStopJobUseCase_WiresDependencies(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+	codeRepo := &code_repository.MockCodeRepository{}
+
+	useCase := NewStopJobUseCase(repo, dataPlane, codeRepo)
+
+	if useCase.serviceRepo != repo {
+		t.Errorf("expected service repository to be wired")
+	}
+	if useCase.dataPlane != dataPlane {
+		t.Errorf("expected data plane to be wired")
+	}
+	if useCase.codeRepo != codeRepo {
+		t.Errorf("expected code repository to be wired")
 	}
 }

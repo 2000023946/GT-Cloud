@@ -14,6 +14,14 @@ type StartJobUseCase struct {
 	dataPlane   application.IDataPlane
 }
 
+func NewStartJobUseCase(
+	codeRepo repository.ICodeRepository,
+	serviceRepo repository.IServiceRepository,
+	dataPlane application.IDataPlane,
+) *StartJobUseCase {
+	return &StartJobUseCase{codeRepo: codeRepo, serviceRepo: serviceRepo, dataPlane: dataPlane}
+}
+
 func (s *StartJobUseCase) Execute(request StartJobRequest) (StartJobResponse, error) {
 	// make sure none of the request objects is not empty or none
 	err := request.IsValid()

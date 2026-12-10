@@ -11,7 +11,15 @@ type StopJobUseCase struct {
 	codeRepo    repository.ICodeRepository
 }
 
-func (s *StopJobUseCase) execute(request StopJobRequest) StopJobResponse {
+func NewStopJobUseCase(
+	serviceRepo repository.IServiceRepository,
+	dataPlane application.IDataPlane,
+	codeRepo repository.ICodeRepository,
+) *StopJobUseCase {
+	return &StopJobUseCase{serviceRepo: serviceRepo, dataPlane: dataPlane, codeRepo: codeRepo}
+}
+
+func (s *StopJobUseCase) Execute(request StopJobRequest) StopJobResponse {
 	// send delete signal to data plane
 	err := s.dataPlane.DeleteJob(request.JobID)
 	if err != nil {
@@ -34,5 +42,4 @@ func (s *StopJobUseCase) execute(request StopJobRequest) StopJobResponse {
 	}
 	// return response
 	return StopJobResponseSuccess()
-
 }

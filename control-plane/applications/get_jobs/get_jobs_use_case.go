@@ -10,7 +10,14 @@ type GetJobsUseCase struct {
 	dataPlane   application.IDataPlane
 }
 
-func (s *GetJobsUseCase) execute() GetJobsResponse {
+func NewGetJobsUseCase(
+	serviceRepo repository.IServiceRepository,
+	dataPlane application.IDataPlane,
+) *GetJobsUseCase {
+	return &GetJobsUseCase{serviceRepo: serviceRepo, dataPlane: dataPlane}
+}
+
+func (s *GetJobsUseCase) Execute() GetJobsResponse {
 	// calls the service repo and then returns if there is error returns proper response object
 	data_plane_jobs, err := s.dataPlane.GetAllJobs()
 	if err != nil {

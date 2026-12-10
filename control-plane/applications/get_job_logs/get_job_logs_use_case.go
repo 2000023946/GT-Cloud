@@ -8,6 +8,10 @@ type GetJobLogsUseCase struct {
 	DataPlane application.IDataPlane
 }
 
+func NewGetJobLogsUseCase(dataPlane application.IDataPlane) *GetJobLogsUseCase {
+	return &GetJobLogsUseCase{DataPlane: dataPlane}
+}
+
 func (s *GetJobLogsUseCase) Execute(request GetJobLogsRequest) GetJobLogsResponse {
 	// validates the reqeust object
 	if !request.Validate() {
