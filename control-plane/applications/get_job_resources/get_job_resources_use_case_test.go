@@ -135,3 +135,17 @@ func TestGetJobResourcesUseCase_Create(t *testing.T) {
 		}
 	})
 }
+
+func TestNewGetJobResourcesUseCase_WiresDependencies(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+
+	useCase := NewGetJobResourcesUseCase(repo, dataPlane)
+
+	if useCase.service_repository != repo {
+		t.Errorf("expected service repository to be wired")
+	}
+	if useCase.data_plane != dataPlane {
+		t.Errorf("expected data plane to be wired")
+	}
+}

@@ -14,6 +14,19 @@ import (
 type DataPlane struct {
 	jsonAdapter application.IJsonAdapter
 	httpAdapter application.IHttpAdapter
+	baseURL string
+}
+
+// New constructs the adapter without contacting the worker.
+func New(baseURL string, jsonAdapter application.IJsonAdapter, httpAdapter application.IHttpAdapter) *DataPlane {
+	return &DataPlane{baseURL: baseURL, jsonAdapter: jsonAdapter, httpAdapter: httpAdapter}
+}
+
+func (s *DataPlane) endpoint() string {
+	if s.baseURL != "" {
+		return s.baseURL
+	}
+	return globals.DataPlaneUrl
 }
 
 func (s *DataPlane) StartJob(service service.Service) error {
@@ -25,7 +38,7 @@ func (s *DataPlane) StartJob(service service.Service) error {
 	}
 	// don't really care about the reqeust object
 	_, err = s.httpAdapter.Post(
-		globals.DataPlaneUrl, "application/json", bytes.NewBuffer(payload))
+		s.endpoint(), "application/json", bytes.NewBuffer(payload))
 	if err != nil {
 		return err
 	}
@@ -34,7 +47,7 @@ func (s *DataPlane) StartJob(service service.Service) error {
 
 func (s *DataPlane) GetJobLogs(jobId string) (job_logs.JobLogs, error) {
 	// makes http request to the data plane
-	result, err := s.httpAdapter.Get(globals.DataPlaneUrl + "/job_logs/" + jobId)
+	result, err := s.httpAdapter.Get(s.endpoint() + "/job_logs/" + jobId)
 	if err != nil {
 		return job_logs.JobLogs{}, errors.New("Error fetching the job logs!")
 	}
@@ -48,7 +61,7 @@ func (s *DataPlane) GetJobLogs(jobId string) (job_logs.JobLogs, error) {
 }
 
 func (s *DataPlane) GetJobResources(job_id string) (resource.Resource, error) {
-	result, err := s.httpAdapter.Get(globals.DataPlaneUrl + "/job_resources/" + job_id)
+	result, err := s.httpAdapter.Get(s.endpoint() + "/job_resources/" + job_id)
 	if err != nil {
 		return resource.Resource{}, errors.New("Error fetching the job logs!")
 	}
@@ -64,7 +77,7 @@ func (s *DataPlane) GetJobResources(job_id string) (resource.Resource, error) {
 }
 
 func (s *DataPlane) DeleteJob(job_id string) error {
-	_, err := s.httpAdapter.Delete(globals.DataPlaneUrl + "/delete_job/" + job_id)
+	_, err := s.httpAdapter.Delete(s.endpoint() + "/delete_job/" + job_id)
 	if err != nil {
 		return errors.New("Error deleting the job!")
 	}
@@ -72,7 +85,7 @@ func (s *DataPlane) DeleteJob(job_id string) error {
 }
 
 func (s *DataPlane) GetAllJobs() ([]service.Service, error) {
-	result, err := s.httpAdapter.Get(globals.DataPlaneUrl + "/jobs")
+	result, err := s.httpAdapter.Get(s.endpoint() + "/jobs")
 	if err != nil {
 		return nil, errors.New("Error getting all the jobs!")
 	}

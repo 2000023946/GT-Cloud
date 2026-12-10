@@ -77,7 +77,11 @@ func TestDiskManager_WriteFile(t *testing.T) {
 	t.Run("invalid path", func(t *testing.T) {
 		tempDir := t.TempDir()
 
-		filePath := filepath.Join(tempDir, "nonexistent", "test.txt")
+		parent := filepath.Join(tempDir, "file")
+		if err := os.WriteFile(parent, []byte("not a directory"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		filePath := filepath.Join(parent, "test.txt")
 
 		err := diskManager.WriteFile(filePath, []byte("test"), 0644)
 

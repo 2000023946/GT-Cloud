@@ -99,3 +99,13 @@ func boolToInt(value bool) int {
 	}
 	return 0
 }
+
+func TestNewGetJobLogsUseCase_WiresDependencies(t *testing.T) {
+	dataPlane := &data_plane.MockDataPlane{}
+
+	useCase := NewGetJobLogsUseCase(dataPlane)
+
+	if useCase.DataPlane != dataPlane {
+		t.Errorf("expected data plane to be wired")
+	}
+}

@@ -22,7 +22,7 @@ func TestGetJobsUseCase_DataPlaneError(t *testing.T) {
 		dataPlane:   dataPlane,
 	}
 
-	got := useCase.execute()
+	got := useCase.Execute()
 	want := GetJobsResponseError(dataPlaneErr.Error())
 
 	if !reflect.DeepEqual(got, want) {
@@ -57,7 +57,7 @@ func TestGetJobsUseCase_RepositoryError(t *testing.T) {
 		dataPlane:   dataPlane,
 	}
 
-	got := useCase.execute()
+	got := useCase.Execute()
 	want := GetJobsResponseError(repoErr.Error())
 
 	if !reflect.DeepEqual(got, want) {
@@ -100,7 +100,7 @@ func TestGetJobsUseCase_Success(t *testing.T) {
 		dataPlane:   dataPlane,
 	}
 
-	got := useCase.execute()
+	got := useCase.Execute()
 	want := GetJobsResponseSuccess(updatedServices)
 
 	if !reflect.DeepEqual(got, want) {
@@ -120,5 +120,19 @@ func TestGetJobsUseCase_Success(t *testing.T) {
 	if len(repo.UpdateMethod.Inputs) != 1 ||
 		!reflect.DeepEqual(repo.UpdateMethod.Inputs[0], dataPlaneJobs) {
 		t.Error("expected repository Update to receive the jobs returned by the data plane")
+	}
+}
+
+func TestNewGetJobsUseCase_WiresDependencies(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+
+	useCase := NewGetJobsUseCase(repo, dataPlane)
+
+	if useCase.serviceRepo != repo {
+		t.Errorf("expected service repository to be wired")
+	}
+	if useCase.dataPlane != dataPlane {
+		t.Errorf("expected data plane to be wired")
 	}
 }

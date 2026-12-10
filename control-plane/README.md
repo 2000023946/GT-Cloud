@@ -1,5 +1,57 @@
 # Control Plane
 
+## Infrastructure bootstrap
+
+`bootstrap.New` constructs the infrastructure for the simplified single-worker MVP:
+
+```go
+infra, err := bootstrap.New(bootstrap.Config{
+    DataPlaneURL: "http://localhost:8000/data_plane",
+    CodeDirectory: "./job",
+    HTTPTimeout: 10 * time.Second,
+})
+if err != nil {
+    return err
+}
+defer infra.Close()
+```
+
+Import the module's `bootstrap` package and `time` in the calling application.
+Configuration is explicit; Bootstrap does not read environment variables or start
+servers. The URL requires an HTTP(S) scheme and excludes credentials, query strings,
+and fragments. Construction creates the code directory, without contacting the worker.
+
+The `Bootstrap` interface exposes `DataPlane()`, `ServiceRepository()`, and
+`CodeRepository()`. Each getter returns the same initialized instance throughout
+the Bootstrap lifetime. Separate Bootstrap instances have separate in-memory service
+repositories; this repository is not durable storage. Code files use the configured
+directory, with a generated subdirectory per upload.
+
+The concrete implementation owns its HTTP connection pool. After application work
+finishes, call `Close()` to release idle outbound connections; repeated calls are safe.
+No background goroutines or open repository handles need shutdown. Stored code and
+existing directories are retained. Configuration is checked before directory creation;
+directory creation is the final fallible initialization step, before long-lived HTTP
+resources are constructed. Bootstrap never deletes caller-owned storage on failure.
+Directory creation records only directories it successfully creates. If a later
+directory creation fails, it removes those directories in reverse order using
+`os.Remove`, which refuses nonempty directories. Existing or concurrently created
+directories are not recorded for rollback. Cleanup failures are joined with the
+original error so callers can diagnose any directories left behind. Successful
+initialization retains its directories; `Close()` does not remove stored code.
+
+Use-case construction belongs to the App facade (#83), not Bootstrap (#79). HTTP
+handlers, route registration, and server startup remain separate work. Existing adapter
+request/response behavior is unchanged; wiring does not establish worker compatibility.
+
+Verification from `control-plane/`:
+
+```text
+go test ./...
+go test -race -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out
+```
+
 The control plane maintains desired state and reconciles it with current state.
 
 ```text
