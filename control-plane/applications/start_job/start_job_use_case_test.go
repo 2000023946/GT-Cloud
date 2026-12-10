@@ -245,3 +245,21 @@ func validStartJobRequest() StartJobRequest {
 		MemoryResource: 1,
 	}
 }
+
+func TestNewStartJobUseCase_WiresDependencies(t *testing.T) {
+	codeRepo := &code_repository.MockCodeRepository{}
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+
+	useCase := NewStartJobUseCase(codeRepo, repo, dataPlane)
+
+	if useCase.codeRepo != codeRepo {
+		t.Errorf("expected code repository to be wired")
+	}
+	if useCase.serviceRepo != repo {
+		t.Errorf("expected service repository to be wired")
+	}
+	if useCase.dataPlane != dataPlane {
+		t.Errorf("expected data plane to be wired")
+	}
+}

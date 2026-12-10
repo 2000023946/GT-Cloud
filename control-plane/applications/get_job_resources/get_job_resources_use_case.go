@@ -10,6 +10,13 @@ type GetJobResourcesUseCase struct {
 	data_plane         application.IDataPlane
 }
 
+func NewGetJobResourcesUseCase(
+	serviceRepo repository.IServiceRepository,
+	dataPlane application.IDataPlane,
+) *GetJobResourcesUseCase {
+	return &GetJobResourcesUseCase{service_repository: serviceRepo, data_plane: dataPlane}
+}
+
 func (s *GetJobResourcesUseCase) Create(request GetJobResourcesRequest) GetJobResourcesResponse {
 	// get the job
 	service, err := s.service_repository.Get(request.JobId)
