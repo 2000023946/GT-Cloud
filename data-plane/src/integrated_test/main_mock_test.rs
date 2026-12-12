@@ -1,0 +1,240 @@
+
+use std::sync::{Arc, Mutex};
+
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
+use reqwest::Client;
+use tower::ServiceExt;
+
+use crate::{
+    app::i_app::IApp,
+    applications::{
+        get_job_logs::{
+            get_job_logs_request::GetJobLogsRequest,
+            get_job_logs_response::GetJobLogsResponse,
+        },
+        get_job_resources::{
+            get_job_resources_request::GetJobResourcesRequest,
+            get_job_resources_response::GetJobResourcesResponse,
+        },
+        get_jobs::get_jobs_response::GetJobsResponse,
+        start_job::{
+            start_job_request::StartJobRequest,
+            start_job_response::StartJobResponse,
+        },
+        stop_job::{
+            stop_job_request::StopJobRequest,
+            stop_job_response::StopJobResponse,
+        },
+    },
+    create_router,
+    handlers::handler_state::HandlerState,
+    start_application_with,
+    start_server,
+};
+
+struct MockApp {
+    received_request: Mutex<Option<String>>,
+}
+
+impl MockApp {
+    fn new() -> Self {
+        Self {
+            received_request: Mutex::new(None),
+        }
+    }
+}
+
+impl IApp for MockApp {
+    fn start_job(
+        &self,
+        request: StartJobRequest,
+    ) -> StartJobResponse {
+        *self.received_request.lock().unwrap() =
+            Some(request.name.clone());
+
+        StartJobResponse::create_success(
+            "Job started successfully".to_string(),
+        )
+    }
+
+    fn stop_job(&self, _: StopJobRequest) -> StopJobResponse {
+        unimplemented!()
+    }
+
+    fn get_jobs(&self) -> GetJobsResponse {
+        unimplemented!()
+    }
+
+    fn get_job_logs(
+        &self,
+        _: GetJobLogsRequest,
+    ) -> GetJobLogsResponse {
+        unimplemented!()
+    }
+
+    fn get_job_resources(
+        &self,
+        _: GetJobResourcesRequest,
+    ) -> GetJobResourcesResponse {
+        unimplemented!()
+    }
+}
+
+fn create_test_state(
+    mock_app: &Arc<MockApp>,
+) -> HandlerState {
+    HandlerState {
+        app: mock_app.clone(),
+    }
+}
+
+fn create_test_request() -> serde_json::Value {
+    serde_json::json!({
+        "id": "job-1",
+        "name": "test-job",
+        "cpu": 2.0,
+        "memory": 1024.0,
+        "path": "/tmp/test",
+        "file": [1, 2, 3],
+        "command": "cargo run"
+    })
+}
+
+async fn send_start_job_request(
+    address: std::net::SocketAddr,
+) -> reqwest::Response {
+    Client::new()
+        .post(format!("http://{address}/start_job"))
+        .json(&create_test_request())
+        .send()
+        .await
+        .unwrap()
+}
+
+fn assert_mock_received_request(mock_app: &MockApp) {
+    let received = mock_app.received_request.lock().unwrap();
+
+    assert_eq!(
+        received.as_deref(),
+        Some("test-job")
+    );
+}
+
+// --------------------------------------------------
+// Test 1: create_router()
+// --------------------------------------------------
+
+#[tokio::test]
+async fn create_router_registers_start_job_endpoint() {
+    // Arrange
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let router = create_router(state);
+
+    let request = Request::builder()
+        .method("POST")
+        .uri("/start_job")
+        .header("content-type", "application/json")
+        .body(Body::from(create_test_request().to_string()))
+        .unwrap();
+
+    // Act
+    let response = router.oneshot(request).await.unwrap();
+
+    // Assert
+    assert_eq!(response.status(), StatusCode::OK);
+
+    assert_mock_received_request(&mock_app);
+}
+
+// --------------------------------------------------
+// Test 2: start_server()
+// --------------------------------------------------
+
+#[tokio::test]
+async fn start_server_accepts_http_requests() {
+    // Arrange
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let listener = tokio::net::TcpListener::bind(
+        "127.0.0.1:0",
+    )
+    .await
+    .unwrap();
+
+    let address = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        start_server(listener, state).await;
+    });
+
+    // Act
+    let response = send_start_job_request(address).await;
+
+    // Assert
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response_body: StartJobResponse =
+        response.json().await.unwrap();
+
+    assert!(!response_body.is_error);
+
+    assert_eq!(
+        response_body.message,
+        "Job started successfully"
+    );
+
+    assert_mock_received_request(&mock_app);
+
+    // Cleanup
+    server.abort();
+}
+
+// --------------------------------------------------
+// Test 3: start_application_with()
+// --------------------------------------------------
+
+#[tokio::test]
+async fn start_application_with_starts_server_and_handles_requests() {
+    // Arrange
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let listener = tokio::net::TcpListener::bind(
+        "127.0.0.1:0",
+    )
+    .await
+    .unwrap();
+
+    let address = listener.local_addr().unwrap();
+
+    // Act: start the application using injected dependencies.
+    let server = tokio::spawn(async move {
+        start_application_with(listener, state).await;
+    });
+
+    let response = send_start_job_request(address).await;
+
+    // Assert
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response_body: StartJobResponse =
+        response.json().await.unwrap();
+
+    assert!(!response_body.is_error);
+
+    assert_eq!(
+        response_body.message,
+        "Job started successfully"
+    );
+
+    assert_mock_received_request(&mock_app);
+
+    // Cleanup
+    server.abort();
+}

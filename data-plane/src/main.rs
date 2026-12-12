@@ -1,19 +1,60 @@
+
 mod app;
 mod applications;
 mod bootstrap;
+mod handlers;
 mod domain;
 mod infrastructure;
 mod ports;
-fn main() {
-    println!("Data plane started");
+mod integrated_test;
+
+use std::sync::Arc;
+
+use axum::{routing::post, Router};
+
+use app::app::App;
+use handlers::{
+    handler_state::HandlerState,
+    start_job::start_job_handler::start_job_handler,
+};
+
+pub fn create_router(state: HandlerState) -> Router {
+    Router::new()
+        .route("/start_job", post(start_job_handler))
+        .with_state(state)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub async fn start_server(
+    listener: tokio::net::TcpListener,
+    state: HandlerState,
+) {
+    let router = create_router(state);
+    axum::serve(listener, router).await.unwrap();
+}
 
-    #[test]
-    fn main_runs_successfully() {
-        main();
-    }
+/// Starts the server using injected dependencies.
+/// This is the testable application startup function.
+pub async fn start_application_with(
+    listener: tokio::net::TcpListener,
+    state: HandlerState,
+) {
+    start_server(listener, state).await;
+}
+
+/// Initializes the real application and starts the server.
+pub async fn start_application() {
+    let state = HandlerState {
+        app: Arc::new(App::new()),
+    };
+
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:8080")
+        .await
+        .unwrap();
+
+    start_application_with(listener, state).await;
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
+    start_application().await;
 }
