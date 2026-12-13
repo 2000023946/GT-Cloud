@@ -37,12 +37,14 @@ use crate::{
 
 struct MockApp {
     received_request: Mutex<Option<String>>,
+    received_stop_job_id: Mutex<Option<String>>,
 }
 
 impl MockApp {
     fn new() -> Self {
         Self {
             received_request: Mutex::new(None),
+            received_stop_job_id: Mutex::new(None),
         }
     }
 }
@@ -60,8 +62,11 @@ impl IApp for MockApp {
         )
     }
 
-    fn stop_job(&self, _: StopJobRequest) -> StopJobResponse {
-        unimplemented!()
+    fn stop_job(&self, request: StopJobRequest) -> StopJobResponse {
+        *self.received_stop_job_id.lock().unwrap() =
+            Some(request.job_id);
+
+        StopJobResponse::success()
     }
 
     fn get_jobs(&self) -> GetJobsResponse {
@@ -112,6 +117,30 @@ async fn send_start_job_request(
         .send()
         .await
         .unwrap()
+}
+
+async fn send_stop_job_request(
+    address: std::net::SocketAddr,
+    job_id: &str,
+) -> reqwest::Response {
+    Client::new()
+        .delete(format!(
+            "http://{address}/delete_job/{job_id}"
+        ))
+        .send()
+        .await
+        .unwrap()
+}
+fn assert_mock_received_stop_job_id(
+    mock_app: &MockApp,
+    expected_job_id: &str,
+) {
+    let received = mock_app.received_stop_job_id.lock().unwrap();
+
+    assert_eq!(
+        received.as_deref(),
+        Some(expected_job_id)
+    );
 }
 
 fn assert_mock_received_request(mock_app: &MockApp) {
@@ -234,6 +263,130 @@ async fn start_application_with_starts_server_and_handles_requests() {
     );
 
     assert_mock_received_request(&mock_app);
+
+    // Cleanup
+    server.abort();
+}
+
+
+
+// --------------------------------------------------
+// Test 4: create_router() - Stop Job
+// --------------------------------------------------
+
+#[tokio::test]
+async fn create_router_registers_stop_job_endpoint() {
+    // Arrange
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let router = create_router(state);
+
+    let request = Request::builder()
+        .method("DELETE")
+        .uri("/delete_job/job-123")
+        .body(Body::empty())
+        .unwrap();
+
+    // Act
+    let response = router.oneshot(request).await.unwrap();
+
+    // Assert
+    assert_eq!(response.status(), StatusCode::OK);
+
+    assert_mock_received_stop_job_id(
+        &mock_app,
+        "job-123",
+    );
+}
+
+// --------------------------------------------------
+// Test 5: start_server() - Stop Job
+// --------------------------------------------------
+
+#[tokio::test]
+async fn start_server_accepts_delete_requests() {
+    // Arrange
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let listener = tokio::net::TcpListener::bind(
+        "127.0.0.1:0",
+    )
+    .await
+    .unwrap();
+
+    let address = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        start_server(listener, state).await;
+    });
+
+    // Act
+    let response = send_stop_job_request(
+        address,
+        "job-456",
+    ).await;
+
+    // Assert
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response_body: StopJobResponse =
+        response.json().await.unwrap();
+
+    assert!(!response_body.is_error);
+    assert!(response_body.is_success);
+
+    assert_mock_received_stop_job_id(
+        &mock_app,
+        "job-456",
+    );
+
+    // Cleanup
+    server.abort();
+}
+
+// --------------------------------------------------
+// Test 6: start_application_with() - Stop Job
+// --------------------------------------------------
+
+#[tokio::test]
+async fn start_application_with_handles_delete_requests() {
+    // Arrange
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let listener = tokio::net::TcpListener::bind(
+        "127.0.0.1:0",
+    )
+    .await
+    .unwrap();
+
+    let address = listener.local_addr().unwrap();
+
+    // Act
+    let server = tokio::spawn(async move {
+        start_application_with(listener, state).await;
+    });
+
+    let response = send_stop_job_request(
+        address,
+        "job-789",
+    ).await;
+
+    // Assert
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response_body: StopJobResponse =
+        response.json().await.unwrap();
+
+    assert!(!response_body.is_error);
+    assert!(response_body.is_success);
+
+    assert_mock_received_stop_job_id(
+        &mock_app,
+        "job-789",
+    );
 
     // Cleanup
     server.abort();

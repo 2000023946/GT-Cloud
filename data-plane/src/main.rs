@@ -10,7 +10,7 @@ mod integrated_test;
 
 use std::sync::Arc;
 
-use axum::{routing::post, Router};
+use axum::{Router, routing::{delete, post}};
 
 use app::app::App;
 use handlers::{
@@ -18,9 +18,12 @@ use handlers::{
     start_job::start_job_handler::start_job_handler,
 };
 
+use crate::handlers::stop_job::stop_job_handler::stop_job_handler;
+
 pub fn create_router(state: HandlerState) -> Router {
     Router::new()
         .route("/start_job", post(start_job_handler))
+        .route("/delete_job/{job_id}", delete(stop_job_handler))
         .with_state(state)
 }
 
