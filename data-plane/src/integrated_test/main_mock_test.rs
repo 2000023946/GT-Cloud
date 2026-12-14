@@ -38,6 +38,7 @@ use crate::{
 struct MockApp {
     received_request: Mutex<Option<String>>,
     received_stop_job_id: Mutex<Option<String>>,
+    received_resource_job_id: Mutex<Option<String>>,
 }
 
 impl MockApp {
@@ -45,6 +46,7 @@ impl MockApp {
         Self {
             received_request: Mutex::new(None),
             received_stop_job_id: Mutex::new(None),
+            received_resource_job_id: Mutex::new(None),
         }
     }
 }
@@ -82,9 +84,12 @@ impl IApp for MockApp {
 
     fn get_job_resources(
         &self,
-        _: GetJobResourcesRequest,
+        request: GetJobResourcesRequest,
     ) -> GetJobResourcesResponse {
-        unimplemented!()
+        *self.received_resource_job_id.lock().unwrap() =
+            Some(request.job_id);
+
+        GetJobResourcesResponse::success(50.0, 1024.0)
     }
 }
 
@@ -131,6 +136,20 @@ async fn send_stop_job_request(
         .await
         .unwrap()
 }
+
+async fn send_get_job_resources_request(
+    address: std::net::SocketAddr,
+    job_id: &str,
+) -> reqwest::Response {
+    Client::new()
+        .get(format!(
+            "http://{address}/job_resources/{job_id}"
+        ))
+        .send()
+        .await
+        .unwrap()
+}
+
 fn assert_mock_received_stop_job_id(
     mock_app: &MockApp,
     expected_job_id: &str,
@@ -152,13 +171,27 @@ fn assert_mock_received_request(mock_app: &MockApp) {
     );
 }
 
+fn assert_mock_received_resource_job_id(
+    mock_app: &MockApp,
+    expected_job_id: &str,
+) {
+    let received = mock_app
+        .received_resource_job_id
+        .lock()
+        .unwrap();
+
+    assert_eq!(
+        received.as_deref(),
+        Some(expected_job_id)
+    );
+}
+
 // --------------------------------------------------
-// Test 1: create_router()
+// Test 1: create_router() - Start Job
 // --------------------------------------------------
 
 #[tokio::test]
 async fn create_router_registers_start_job_endpoint() {
-    // Arrange
     let mock_app = Arc::new(MockApp::new());
     let state = create_test_state(&mock_app);
 
@@ -171,22 +204,19 @@ async fn create_router_registers_start_job_endpoint() {
         .body(Body::from(create_test_request().to_string()))
         .unwrap();
 
-    // Act
     let response = router.oneshot(request).await.unwrap();
 
-    // Assert
     assert_eq!(response.status(), StatusCode::OK);
 
     assert_mock_received_request(&mock_app);
 }
 
 // --------------------------------------------------
-// Test 2: start_server()
+// Test 2: start_server() - Start Job
 // --------------------------------------------------
 
 #[tokio::test]
 async fn start_server_accepts_http_requests() {
-    // Arrange
     let mock_app = Arc::new(MockApp::new());
     let state = create_test_state(&mock_app);
 
@@ -202,10 +232,8 @@ async fn start_server_accepts_http_requests() {
         start_server(listener, state).await;
     });
 
-    // Act
     let response = send_start_job_request(address).await;
 
-    // Assert
     assert_eq!(response.status(), StatusCode::OK);
 
     let response_body: StartJobResponse =
@@ -220,17 +248,15 @@ async fn start_server_accepts_http_requests() {
 
     assert_mock_received_request(&mock_app);
 
-    // Cleanup
     server.abort();
 }
 
 // --------------------------------------------------
-// Test 3: start_application_with()
+// Test 3: start_application_with() - Start Job
 // --------------------------------------------------
 
 #[tokio::test]
 async fn start_application_with_starts_server_and_handles_requests() {
-    // Arrange
     let mock_app = Arc::new(MockApp::new());
     let state = create_test_state(&mock_app);
 
@@ -242,14 +268,12 @@ async fn start_application_with_starts_server_and_handles_requests() {
 
     let address = listener.local_addr().unwrap();
 
-    // Act: start the application using injected dependencies.
     let server = tokio::spawn(async move {
         start_application_with(listener, state).await;
     });
 
     let response = send_start_job_request(address).await;
 
-    // Assert
     assert_eq!(response.status(), StatusCode::OK);
 
     let response_body: StartJobResponse =
@@ -264,11 +288,8 @@ async fn start_application_with_starts_server_and_handles_requests() {
 
     assert_mock_received_request(&mock_app);
 
-    // Cleanup
     server.abort();
 }
-
-
 
 // --------------------------------------------------
 // Test 4: create_router() - Stop Job
@@ -276,7 +297,6 @@ async fn start_application_with_starts_server_and_handles_requests() {
 
 #[tokio::test]
 async fn create_router_registers_stop_job_endpoint() {
-    // Arrange
     let mock_app = Arc::new(MockApp::new());
     let state = create_test_state(&mock_app);
 
@@ -288,10 +308,8 @@ async fn create_router_registers_stop_job_endpoint() {
         .body(Body::empty())
         .unwrap();
 
-    // Act
     let response = router.oneshot(request).await.unwrap();
 
-    // Assert
     assert_eq!(response.status(), StatusCode::OK);
 
     assert_mock_received_stop_job_id(
@@ -306,7 +324,6 @@ async fn create_router_registers_stop_job_endpoint() {
 
 #[tokio::test]
 async fn start_server_accepts_delete_requests() {
-    // Arrange
     let mock_app = Arc::new(MockApp::new());
     let state = create_test_state(&mock_app);
 
@@ -322,13 +339,11 @@ async fn start_server_accepts_delete_requests() {
         start_server(listener, state).await;
     });
 
-    // Act
     let response = send_stop_job_request(
         address,
         "job-456",
     ).await;
 
-    // Assert
     assert_eq!(response.status(), StatusCode::OK);
 
     let response_body: StopJobResponse =
@@ -342,7 +357,6 @@ async fn start_server_accepts_delete_requests() {
         "job-456",
     );
 
-    // Cleanup
     server.abort();
 }
 
@@ -352,7 +366,6 @@ async fn start_server_accepts_delete_requests() {
 
 #[tokio::test]
 async fn start_application_with_handles_delete_requests() {
-    // Arrange
     let mock_app = Arc::new(MockApp::new());
     let state = create_test_state(&mock_app);
 
@@ -364,7 +377,6 @@ async fn start_application_with_handles_delete_requests() {
 
     let address = listener.local_addr().unwrap();
 
-    // Act
     let server = tokio::spawn(async move {
         start_application_with(listener, state).await;
     });
@@ -374,7 +386,6 @@ async fn start_application_with_handles_delete_requests() {
         "job-789",
     ).await;
 
-    // Assert
     assert_eq!(response.status(), StatusCode::OK);
 
     let response_body: StopJobResponse =
@@ -388,6 +399,134 @@ async fn start_application_with_handles_delete_requests() {
         "job-789",
     );
 
-    // Cleanup
+    server.abort();
+}
+
+// --------------------------------------------------
+// Test 7: create_router() - Get Job Resources
+// --------------------------------------------------
+
+#[tokio::test]
+async fn create_router_registers_get_job_resources_endpoint() {
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let router = create_router(state);
+
+    let request = Request::builder()
+        .method("GET")
+        .uri("/job_resources/job-123")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = router.oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    assert_mock_received_resource_job_id(
+        &mock_app,
+        "job-123",
+    );
+
+    let body = axum::body::to_bytes(
+        response.into_body(),
+        usize::MAX,
+    )
+    .await
+    .unwrap();
+
+    let response_body: GetJobResourcesResponse =
+        serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(response_body.cpu_usage, 50.0);
+    assert_eq!(response_body.memory_usage, 1024.0);
+    assert!(!response_body.is_error);
+}
+
+// --------------------------------------------------
+// Test 8: start_server() - Get Job Resources
+// --------------------------------------------------
+
+#[tokio::test]
+async fn start_server_accepts_get_job_resources_requests() {
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let listener = tokio::net::TcpListener::bind(
+        "127.0.0.1:0",
+    )
+    .await
+    .unwrap();
+
+    let address = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        start_server(listener, state).await;
+    });
+
+    let response = send_get_job_resources_request(
+        address,
+        "job-456",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response_body: GetJobResourcesResponse =
+        response.json().await.unwrap();
+
+    assert_eq!(response_body.cpu_usage, 50.0);
+    assert_eq!(response_body.memory_usage, 1024.0);
+    assert!(!response_body.is_error);
+
+    assert_mock_received_resource_job_id(
+        &mock_app,
+        "job-456",
+    );
+
+    server.abort();
+}
+
+// --------------------------------------------------
+// Test 9: start_application_with() - Get Job Resources
+// --------------------------------------------------
+
+#[tokio::test]
+async fn start_application_with_handles_get_job_resources_requests() {
+    let mock_app = Arc::new(MockApp::new());
+    let state = create_test_state(&mock_app);
+
+    let listener = tokio::net::TcpListener::bind(
+        "127.0.0.1:0",
+    )
+    .await
+    .unwrap();
+
+    let address = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        start_application_with(listener, state).await;
+    });
+
+    let response = send_get_job_resources_request(
+        address,
+        "job-789",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response_body: GetJobResourcesResponse =
+        response.json().await.unwrap();
+
+    assert_eq!(response_body.cpu_usage, 50.0);
+    assert_eq!(response_body.memory_usage, 1024.0);
+    assert!(!response_body.is_error);
+
+    assert_mock_received_resource_job_id(
+        &mock_app,
+        "job-789",
+    );
+
     server.abort();
 }
