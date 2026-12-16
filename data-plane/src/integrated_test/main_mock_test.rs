@@ -35,18 +35,34 @@ use crate::{
     start_server,
 };
 
+// --------------------------------------------------
+// Mock Application
+// --------------------------------------------------
+
 struct MockApp {
     received_request: Mutex<Option<String>>,
     received_stop_job_id: Mutex<Option<String>>,
     received_resource_job_id: Mutex<Option<String>>,
+    received_get_jobs: Mutex<bool>,
+    jobs_response: GetJobsResponse,
 }
 
 impl MockApp {
     fn new() -> Self {
+        Self::with_jobs_response(
+            GetJobsResponse::success(vec![]),
+        )
+    }
+
+    fn with_jobs_response(
+        jobs_response: GetJobsResponse,
+    ) -> Self {
         Self {
             received_request: Mutex::new(None),
             received_stop_job_id: Mutex::new(None),
             received_resource_job_id: Mutex::new(None),
+            received_get_jobs: Mutex::new(false),
+            jobs_response,
         }
     }
 }
@@ -64,7 +80,10 @@ impl IApp for MockApp {
         )
     }
 
-    fn stop_job(&self, request: StopJobRequest) -> StopJobResponse {
+    fn stop_job(
+        &self,
+        request: StopJobRequest,
+    ) -> StopJobResponse {
         *self.received_stop_job_id.lock().unwrap() =
             Some(request.job_id);
 
@@ -72,7 +91,13 @@ impl IApp for MockApp {
     }
 
     fn get_jobs(&self) -> GetJobsResponse {
-        unimplemented!()
+        *self.received_get_jobs.lock().unwrap() = true;
+
+        GetJobsResponse {
+            jobs: self.jobs_response.jobs.clone(),
+            is_error: self.jobs_response.is_error,
+            message: self.jobs_response.message.clone(),
+        }
     }
 
     fn get_job_logs(
@@ -92,6 +117,10 @@ impl IApp for MockApp {
         GetJobResourcesResponse::success(50.0, 1024.0)
     }
 }
+
+// --------------------------------------------------
+// Test Helpers
+// --------------------------------------------------
 
 fn create_test_state(
     mock_app: &Arc<MockApp>,
@@ -150,6 +179,31 @@ async fn send_get_job_resources_request(
         .unwrap()
 }
 
+async fn send_get_jobs_request(
+    address: std::net::SocketAddr,
+) -> reqwest::Response {
+    Client::new()
+        .get(format!("http://{address}/job_logs/"))
+        .send()
+        .await
+        .unwrap()
+}
+
+// --------------------------------------------------
+// Mock Assertions
+// --------------------------------------------------
+
+fn assert_mock_received_request(
+    mock_app: &MockApp,
+) {
+    let received = mock_app.received_request.lock().unwrap();
+
+    assert_eq!(
+        received.as_deref(),
+        Some("test-job")
+    );
+}
+
 fn assert_mock_received_stop_job_id(
     mock_app: &MockApp,
     expected_job_id: &str,
@@ -159,15 +213,6 @@ fn assert_mock_received_stop_job_id(
     assert_eq!(
         received.as_deref(),
         Some(expected_job_id)
-    );
-}
-
-fn assert_mock_received_request(mock_app: &MockApp) {
-    let received = mock_app.received_request.lock().unwrap();
-
-    assert_eq!(
-        received.as_deref(),
-        Some("test-job")
     );
 }
 
@@ -183,6 +228,14 @@ fn assert_mock_received_resource_job_id(
     assert_eq!(
         received.as_deref(),
         Some(expected_job_id)
+    );
+}
+
+fn assert_mock_received_get_jobs(
+    mock_app: &MockApp,
+) {
+    assert!(
+        *mock_app.received_get_jobs.lock().unwrap()
     );
 }
 
@@ -527,6 +580,185 @@ async fn start_application_with_handles_get_job_resources_requests() {
         &mock_app,
         "job-789",
     );
+
+    server.abort();
+}
+
+// --------------------------------------------------
+// Test 10: create_router() - Get Jobs
+// --------------------------------------------------
+
+#[tokio::test]
+async fn create_router_registers_get_jobs_endpoint() {
+    let expected_jobs = vec![
+        "job-1".to_string(),
+        "job-2".to_string(),
+    ];
+
+    let mock_app = Arc::new(MockApp::with_jobs_response(
+        GetJobsResponse::success(expected_jobs.clone()),
+    ));
+
+    let state = create_test_state(&mock_app);
+    let router = create_router(state);
+
+    let request = Request::builder()
+        .method("GET")
+        .uri("/job_logs/")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = router.oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(
+        response.into_body(),
+        usize::MAX,
+    )
+    .await
+    .unwrap();
+
+    let response_body: GetJobsResponse =
+        serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(response_body.jobs, expected_jobs);
+    assert!(!response_body.is_error);
+    assert_eq!(response_body.message, "");
+
+    assert_mock_received_get_jobs(&mock_app);
+}
+
+// --------------------------------------------------
+// Test 11: create_router() - Get Jobs Error
+// --------------------------------------------------
+
+#[tokio::test]
+async fn create_router_returns_get_jobs_error() {
+    let expected_message =
+        "Failed to retrieve jobs".to_string();
+
+    let mock_app = Arc::new(MockApp::with_jobs_response(
+        GetJobsResponse::error(expected_message.clone()),
+    ));
+
+    let state = create_test_state(&mock_app);
+    let router = create_router(state);
+
+    let request = Request::builder()
+        .method("GET")
+        .uri("/job_logs/")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = router.oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(
+        response.into_body(),
+        usize::MAX,
+    )
+    .await
+    .unwrap();
+
+    let response_body: GetJobsResponse =
+        serde_json::from_slice(&body).unwrap();
+
+    assert!(response_body.jobs.is_empty());
+    assert!(response_body.is_error);
+    assert_eq!(response_body.message, expected_message);
+
+    assert_mock_received_get_jobs(&mock_app);
+}
+
+// --------------------------------------------------
+// Test 12: start_server() - Get Jobs
+// --------------------------------------------------
+
+#[tokio::test]
+async fn start_server_accepts_get_jobs_requests() {
+    let expected_jobs = vec![
+        "job-1".to_string(),
+        "job-2".to_string(),
+        "job-3".to_string(),
+    ];
+
+    let mock_app = Arc::new(MockApp::with_jobs_response(
+        GetJobsResponse::success(expected_jobs.clone()),
+    ));
+
+    let state = create_test_state(&mock_app);
+
+    let listener = tokio::net::TcpListener::bind(
+        "127.0.0.1:0",
+    )
+    .await
+    .unwrap();
+
+    let address = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        start_server(listener, state).await;
+    });
+
+    let response = send_get_jobs_request(address).await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response_body: GetJobsResponse =
+        response.json().await.unwrap();
+
+    assert_eq!(response_body.jobs, expected_jobs);
+    assert!(!response_body.is_error);
+    assert_eq!(response_body.message, "");
+
+    assert_mock_received_get_jobs(&mock_app);
+
+    server.abort();
+}
+
+// --------------------------------------------------
+// Test 13: start_application_with() - Get Jobs
+// --------------------------------------------------
+
+#[tokio::test]
+async fn start_application_with_handles_get_jobs_requests() {
+    let expected_jobs = vec![
+        "job-1".to_string(),
+        "job-2".to_string(),
+    ];
+
+    let mock_app = Arc::new(MockApp::with_jobs_response(
+        GetJobsResponse::success(expected_jobs.clone()),
+    ));
+
+    let state = create_test_state(&mock_app);
+
+    let listener = tokio::net::TcpListener::bind(
+        "127.0.0.1:0",
+    )
+    .await
+    .unwrap();
+
+    let address = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        start_application_with(listener, state).await;
+    });
+
+    let response = send_get_jobs_request(address).await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response_body: GetJobsResponse =
+        response.json().await.unwrap();
+
+    assert_eq!(response_body.jobs, expected_jobs);
+    assert!(!response_body.is_error);
+    assert_eq!(response_body.message, "");
+
+    assert_mock_received_get_jobs(&mock_app);
 
     server.abort();
 }

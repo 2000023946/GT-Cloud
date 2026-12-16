@@ -18,13 +18,14 @@ use handlers::{
     start_job::start_job_handler::start_job_handler,
 };
 
-use crate::handlers::{get_job_resources::get_job_resources_handler::get_job_resources_handler, stop_job::stop_job_handler::stop_job_handler};
+use crate::handlers::{get_job_resources::get_job_resources_handler::get_job_resources_handler, get_jobs::get_jobs_handler::get_jobs_handler, stop_job::stop_job_handler::stop_job_handler};
 
 pub fn create_router(state: HandlerState) -> Router {
     Router::new()
         .route("/start_job", post(start_job_handler))
         .route("/delete_job/{job_id}", delete(stop_job_handler))
         .route("/job_resources/{job_id}", get(get_job_resources_handler))
+        .route("/job_logs/", get(get_jobs_handler))
         .with_state(state)
 }
 

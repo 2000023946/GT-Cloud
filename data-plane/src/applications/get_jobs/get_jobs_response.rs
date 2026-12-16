@@ -1,4 +1,6 @@
+use serde::{Serialize, Deserialize};
 
+#[derive(Serialize, Deserialize)]
 pub struct GetJobsResponse {
     pub jobs: Vec<String>,
     pub is_error: bool,
