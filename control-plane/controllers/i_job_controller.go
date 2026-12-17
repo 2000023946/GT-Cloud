@@ -1,0 +1,12 @@
+package controllers
+
+import (
+	"net/http"
+)
+
+type IJobController interface {
+	StopJob(w http.ResponseWriter, r *http.Request)
+	GetJobs(w http.ResponseWriter, r *http.Request)
+	GetJobLogs(w http.ResponseWriter, r *http.Request)
+	GetJobResources(w http.ResponseWriter, r *http.Request)
+}

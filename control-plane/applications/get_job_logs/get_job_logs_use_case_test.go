@@ -62,8 +62,8 @@ func TestGetJobLogsUseCaseExecute(t *testing.T) {
 
 			response := useCase.Execute(tt.request)
 
-			if response.isError != tt.expectedError {
-				t.Errorf("expected isError %v, got %v", tt.expectedError, response.isError)
+			if response.IsError != tt.expectedError {
+				t.Errorf("expected IsError %v, got %v", tt.expectedError, response.IsError)
 			}
 
 			if response.stdout != tt.expectedStdout {
