@@ -1,5 +1,5 @@
-import { Job } from "../../domain/job/job";
-import { ControlPlane } from "../../ports/control_plane";
+import { Job } from "../../domain/job/job.js";
+import { ControlPlane } from "../../ports/control_plane.js";
 
 export class ListJobsService {
     constructor(private readonly controlPlane: ControlPlane) {}

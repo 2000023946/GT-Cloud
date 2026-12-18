@@ -18,6 +18,7 @@ var (
 	bootstrapNew = func(cfg bootstrap.Config) (bootstrap.Bootstrap, error) {
 		return bootstrap.New(cfg)
 	}
+
 	appNew           = app.New
 	jobControllerNew = func(a app.IApp) controllers.IJobController {
 		return controllers.NewJobController(a)
@@ -25,43 +26,94 @@ var (
 )
 
 func startServer(addr string, handler http.Handler) error {
+	log.Println("[HTTP] Starting server...")
+	log.Println("[HTTP] Listening address:", addr)
+
 	return listenAndServe(addr, handler)
 }
 
 func registerRoutes(mux *http.ServeMux, jobController controllers.IJobController) {
+	log.Println("[HTTP] Registering routes...")
+
 	mux.HandleFunc("POST /jobs", jobController.StartJob)
+	log.Println("[HTTP] Registered POST /jobs")
+
 	mux.HandleFunc("DELETE /jobs/{id}", jobController.StopJob)
+	log.Println("[HTTP] Registered DELETE /jobs/{id}")
+
 	mux.HandleFunc("GET /jobs", jobController.GetJobs)
+	log.Println("[HTTP] Registered GET /jobs")
+
 	mux.HandleFunc("GET /jobs/{id}/logs", jobController.GetJobLogs)
+	log.Println("[HTTP] Registered GET /jobs/{id}/logs")
+
 	mux.HandleFunc("GET /jobs/{id}/resources", jobController.GetJobResources)
+	log.Println("[HTTP] Registered GET /jobs/{id}/resources")
+
+	log.Println("[HTTP] All routes registered successfully")
 }
 
 func getEnvOrDefault(key, fallback string) string {
 	if val := os.Getenv(key); val != "" {
+		log.Printf("[Config] %s=%s\n", key, val)
 		return val
 	}
+
+	log.Printf("[Config] %s not set; using default: %s\n", key, fallback)
 	return fallback
 }
 
 func run() error {
+	log.Println("======================================")
+	log.Println("       GT-Cloud Control Plane")
+	log.Println("======================================")
+
+	log.Println("[Bootstrap] Loading configuration...")
+
 	config := bootstrap.Config{
-		DataPlaneURL:  getEnvOrDefault("DATA_PLANE_URL", "http://localhost:8081"),
+		DataPlaneURL:  getEnvOrDefault("DATA_PLANE_URL", "http://localhost:8000"),
 		CodeDirectory: getEnvOrDefault("CODE_DIRECTORY", "./code_storage"),
 		HTTPTimeout:   10 * time.Second,
 	}
+
+	log.Println("[Bootstrap] Configuration loaded")
+	log.Println("[Bootstrap] Data Plane URL:", config.DataPlaneURL)
+	log.Println("[Bootstrap] Code Directory:", config.CodeDirectory)
+	log.Println("[Bootstrap] HTTP Timeout:", config.HTTPTimeout)
+
+	log.Println("[Bootstrap] Initializing infrastructure...")
 
 	infras, err := bootstrapNew(config)
 	if err != nil {
 		return fmt.Errorf("failed to bootstrap application: %w", err)
 	}
 
+	log.Println("[Bootstrap] Infrastructure initialized successfully")
+
+	log.Println("[Application] Initializing application...")
+
 	application := appNew(infras)
+
+	log.Println("[Application] Application initialized successfully")
+
+	log.Println("[Controller] Initializing job controller...")
+
 	jobController := jobControllerNew(application)
 
+	log.Println("[Controller] Job controller initialized successfully")
+
 	mux := http.NewServeMux()
+
 	registerRoutes(mux, jobController)
 
 	addr := getEnvOrDefault("PORT", ":8080")
+
+	log.Println("======================================")
+	log.Println("[HTTP] Control Plane is starting")
+	log.Println("[HTTP] API address: http://localhost" + addr)
+	log.Println("[HTTP] Waiting for incoming requests...")
+	log.Println("======================================")
+
 	if err := startServer(addr, mux); err != nil {
 		return fmt.Errorf("server failed: %w", err)
 	}
@@ -70,7 +122,9 @@ func run() error {
 }
 
 func main() {
+	log.Println("[Main] Starting GT-Cloud Control Plane")
+
 	if err := run(); err != nil {
-		log.Fatalf("%v", err)
+		log.Fatalf("[Main] Control Plane failed: %v", err)
 	}
 }

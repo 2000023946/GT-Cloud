@@ -1,17 +1,19 @@
-import { Job } from "../domain/job/job";
-import { Resource } from "../domain/resource/resource";
-import { ControlPlane } from "../ports/control_plane";
+import { CodeFile } from "../domain/code_file/code_file.js";
+import { Job } from "../domain/job/job.js";
+import { Resource } from "../domain/resource/resource.js";
+import { ControlPlane } from "../ports/control_plane.js";
+import { HttpSubmitJob } from "./http_submit_job.js";
 
 export class HttpControlPlane implements ControlPlane {
     private readonly baseUrl: string;
-
+    private readonly submitJobController: HttpSubmitJob;
     constructor(baseUrl: string = process.env.GTCLOUD_API_URL || "http://localhost:8080") {
         this.baseUrl = baseUrl;
+        this.submitJobController = new HttpSubmitJob(baseUrl);
     }
 
-    async submitJob(job: Job): Promise<Job> {
-        console.log("ControlPlane: SubmitJob", job.id);
-        return job;
+    async submitJob(job: Job, file: CodeFile): Promise<Job> {
+        return await this.submitJobController.submitJob(job, file);
     }
 
     async getJob(jobId: string): Promise<Job> {

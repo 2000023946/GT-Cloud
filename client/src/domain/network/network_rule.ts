@@ -1,4 +1,4 @@
-import { NetworkDirection } from "./network_direction";
+import { NetworkDirection } from "./network_direction.js";
 
 export interface NetworkRule {
     protocol: string;

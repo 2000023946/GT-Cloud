@@ -1,0 +1,14 @@
+{
+  "id": "job-101",
+  "app": {
+    "id": "hello-python",
+    "codePath": "../integration_tests/test_jobs/hello_python/hello.py",
+    "command": "python3 hello.py"
+  },
+  "status": "PENDING",
+  "resources": {
+    "cpu": 1,
+    "memory": 512
+  },
+  "network": []
+}

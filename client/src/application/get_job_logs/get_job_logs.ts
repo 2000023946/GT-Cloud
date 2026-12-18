@@ -1,4 +1,4 @@
-import { ControlPlane } from "../../ports/control_plane";
+import { ControlPlane } from "../../ports/control_plane.js";
 
 export class GetJobLogsService {
     constructor(private readonly controlPlane: ControlPlane) {}
