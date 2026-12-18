@@ -29,6 +29,7 @@ func startServer(addr string, handler http.Handler) error {
 }
 
 func registerRoutes(mux *http.ServeMux, jobController controllers.IJobController) {
+	mux.HandleFunc("POST /jobs", jobController.StartJob)
 	mux.HandleFunc("DELETE /jobs/{id}", jobController.StopJob)
 	mux.HandleFunc("GET /jobs", jobController.GetJobs)
 	mux.HandleFunc("GET /jobs/{id}/logs", jobController.GetJobLogs)

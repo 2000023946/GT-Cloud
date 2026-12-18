@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"bytes"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,10 +11,42 @@ import (
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/get_job_logs"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/get_job_resources"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/get_jobs"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/start_job"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/stop_job"
 )
 
 func TestJobController(t *testing.T) {
+	t.Run("StartJob delegates to start_job_controller", func(t *testing.T) {
+		mockApp := &app.MockApp{}
+		mockApp.StartJobMock.ReturnValue = start_job.StartJobResponseSuccess()
+		controller := NewJobController(mockApp)
+
+		var body bytes.Buffer
+		writer := multipart.NewWriter(&body)
+		if err := writer.WriteField("name", "job-0"); err != nil {
+			t.Fatalf("failed to write field: %v", err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatalf("failed to close multipart writer: %v", err)
+		}
+
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /jobs", controller.StartJob)
+
+		req := httptest.NewRequest(http.MethodPost, "/jobs", &body)
+		req.Header.Set("Content-Type", writer.FormDataContentType())
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
+		}
+		if mockApp.StartJobMock.CallCount != 1 || mockApp.StartJobMock.Inputs[0].Name != "job-0" {
+			t.Errorf("expected StartJob called once with job-0, got count=%d inputs=%+v",
+				mockApp.StartJobMock.CallCount, mockApp.StartJobMock.Inputs)
+		}
+	})
+
 	t.Run("StopJob delegates to stop_job_controller", func(t *testing.T) {
 		mockApp := &app.MockApp{}
 		mockApp.StopJobMock.ReturnValue = stop_job.StopJobResponseSuccess()

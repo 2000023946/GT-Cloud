@@ -12,6 +12,7 @@ type HTTPHandlerInput struct {
 }
 
 type MockJobController struct {
+	StartJobMock        mock_method.MockMethod[HTTPHandlerInput, struct{}]
 	StopJobMock         mock_method.MockMethod[HTTPHandlerInput, struct{}]
 	GetJobsMock         mock_method.MockMethod[HTTPHandlerInput, struct{}]
 	GetJobLogsMock      mock_method.MockMethod[HTTPHandlerInput, struct{}]
@@ -19,6 +20,10 @@ type MockJobController struct {
 }
 
 // Compile-time check ensuring MockJobController implements IJobController
+
+func (m *MockJobController) StartJob(w http.ResponseWriter, r *http.Request) {
+	_, _ = m.StartJobMock.Execute(HTTPHandlerInput{W: w, R: r})
+}
 
 func (m *MockJobController) StopJob(w http.ResponseWriter, r *http.Request) {
 	_, _ = m.StopJobMock.Execute(HTTPHandlerInput{W: w, R: r})
