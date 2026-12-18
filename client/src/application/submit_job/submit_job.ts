@@ -1,10 +1,16 @@
-import { Job } from "../../domain/job/job";
-import { ControlPlane } from "../../ports/control_plane";
+import { Job } from "../../domain/job/job.js";
+import { CodeFileReader } from "../../ports/code_file_reader.js";
+import { ControlPlane } from "../../ports/control_plane.js";
 
 export class SubmitJobService {
-    constructor(private readonly controlPlane: ControlPlane) {}
+    constructor(
+        private readonly controlPlane: ControlPlane,
+        private readonly fileReader: CodeFileReader
+    ) {}
 
     async submit(job: Job): Promise<Job> {
-        return this.controlPlane.submitJob(job);
+        // read the file
+        let file = await this.fileReader.readFile(job.app.codePath);
+        return this.controlPlane.submitJob(job, file);
     }
 }

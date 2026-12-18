@@ -8,12 +8,13 @@ import { GetJobResourceService } from "../src/application/get_job_resource/get_j
 import { GetJobLogsService } from "../src/application/get_job_logs/get_job_logs";
 import { MockControlPlane } from "./mock_control_plane";
 import { Job } from "../src/domain/job/job";
+import { MockCodeFileReader } from "./mock_code_file_reader";
 
 
 describe("GT-Cloud Client MVP API", () => {
     let mockPlane: MockControlPlane;
     let api: API;
-
+    let mockFileReader: MockCodeFileReader;
     const sampleJob = {
         id: "job-101",
         app: { name: "web-worker", image: "nginx:latest"} as any,
@@ -24,8 +25,9 @@ describe("GT-Cloud Client MVP API", () => {
 
     beforeEach(() => {
         mockPlane = new MockControlPlane();
+        mockFileReader = new MockCodeFileReader;
         api = new API(
-            new SubmitJobService(mockPlane),
+            new SubmitJobService(mockPlane, mockFileReader),
             new GetJobService(mockPlane),
             new ListJobsService(mockPlane),
             new StopJobService(mockPlane),

@@ -1,3 +1,6 @@
-data-plane/target/*
+data-plane/target
 control-plane/coverage.out
-data-plane/coverage-html/*
+data-plane/coverage-html
+client/node_modules/
+
+control-plane/cmd/main/code_storage

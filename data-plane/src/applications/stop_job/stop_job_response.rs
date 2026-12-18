@@ -1,3 +1,6 @@
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize)]
 pub struct StopJobResponse {
     pub is_error: bool,
     pub is_success: bool,

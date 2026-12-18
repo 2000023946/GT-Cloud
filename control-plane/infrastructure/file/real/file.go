@@ -1,12 +1,19 @@
 package file
 
-import "mime/multipart"
+import (
+	"mime/multipart"
+
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
+)
+
+// Compile-time check ensuring File implements application.IFile
+var _ application.IFile = (*File)(nil)
 
 type File struct {
 	File *multipart.FileHeader
 }
 
-func (s *File) FileName() string {
+func (s *File) Filename() string {
 	return s.File.Filename
 }
 
