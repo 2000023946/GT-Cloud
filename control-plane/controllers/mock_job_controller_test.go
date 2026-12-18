@@ -6,6 +6,21 @@ import (
 	"testing"
 )
 
+func TestMockJobController_StartJob(t *testing.T) {
+	m := &MockJobController{}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/jobs", nil)
+
+	m.StartJob(rec, req)
+
+	if !m.StartJobMock.Called || m.StartJobMock.CallCount != 1 {
+		t.Fatalf("expected StartJobMock called once, got count=%d", m.StartJobMock.CallCount)
+	}
+	if m.StartJobMock.Inputs[0].W != rec || m.StartJobMock.Inputs[0].R != req {
+		t.Errorf("expected input (rec, req), got %+v", m.StartJobMock.Inputs[0])
+	}
+}
+
 func TestMockJobController_StopJob(t *testing.T) {
 	m := &MockJobController{}
 	rec := httptest.NewRecorder()
