@@ -1,3 +1,6 @@
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize)]
 pub struct GetJobLogsResponse {
     pub is_error: bool,
     pub message: String,
