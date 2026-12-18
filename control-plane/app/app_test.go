@@ -7,54 +7,52 @@ import (
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/get_job_resources"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/start_job"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/stop_job"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/bootstrap"
 	code_repository "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/code_repository/mock"
 	data_plane "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/data_plane/mock"
 	service_repository "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/service_repository/mock"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/repository"
 )
 
-// fakeBootstrap satisfies bootstrap.Bootstrap and hands out mocks.
-type fakeBootstrap struct {
+type testFixture struct {
+	bootstrap   *bootstrap.MockBootstrap
 	dataPlane   *data_plane.MockDataPlane
 	serviceRepo *service_repository.MockServiceRepository
 	codeRepo    *code_repository.MockCodeRepository
-
-	dataPlaneCalls, serviceRepoCalls, codeRepoCalls int
 }
 
-func (f *fakeBootstrap) DataPlane() application.IDataPlane {
-	f.dataPlaneCalls++
-	return f.dataPlane
-}
-func (f *fakeBootstrap) ServiceRepository() repository.IServiceRepository {
-	f.serviceRepoCalls++
-	return f.serviceRepo
-}
-func (f *fakeBootstrap) CodeRepository() repository.ICodeRepository {
-	f.codeRepoCalls++
-	return f.codeRepo
-}
+func newFixture() (IApp, *testFixture) {
+	dp := &data_plane.MockDataPlane{}
+	sr := &service_repository.MockServiceRepository{}
+	cr := &code_repository.MockCodeRepository{}
 
-func newFixture() (IApp, *fakeBootstrap) {
-	fb := &fakeBootstrap{
-		dataPlane:   &data_plane.MockDataPlane{},
-		serviceRepo: &service_repository.MockServiceRepository{},
-		codeRepo:    &code_repository.MockCodeRepository{},
+	mb := &bootstrap.MockBootstrap{}
+	mb.DataPlaneMock.ReturnValue = dp
+	mb.ServiceRepositoryMock.ReturnValue = sr
+	mb.CodeRepositoryMock.ReturnValue = cr
+
+	fx := &testFixture{
+		bootstrap:   mb,
+		dataPlane:   dp,
+		serviceRepo: sr,
+		codeRepo:    cr,
 	}
-	return New(fb), fb
+	return New(mb), fx
 }
 
 func TestNew_ReadsEachDependencyOnceAndBuildsAllUseCases(t *testing.T) {
-	built, fb := newFixture()
+	built, fx := newFixture()
 	a, ok := built.(*app)
 	if !ok {
 		t.Fatalf("expected New to return *app, got %T", built)
 	}
 
-	if fb.dataPlaneCalls != 1 || fb.serviceRepoCalls != 1 || fb.codeRepoCalls != 1 {
+	if fx.bootstrap.DataPlaneMock.CallCount != 1 ||
+		fx.bootstrap.ServiceRepositoryMock.CallCount != 1 ||
+		fx.bootstrap.CodeRepositoryMock.CallCount != 1 {
 		t.Errorf("expected each getter called once, got dp=%d sr=%d cr=%d",
-			fb.dataPlaneCalls, fb.serviceRepoCalls, fb.codeRepoCalls)
+			fx.bootstrap.DataPlaneMock.CallCount,
+			fx.bootstrap.ServiceRepositoryMock.CallCount,
+			fx.bootstrap.CodeRepositoryMock.CallCount)
 	}
 	if a.startJob == nil || a.stopJob == nil || a.getJobs == nil ||
 		a.getJobLogs == nil || a.getJobResources == nil {
@@ -63,60 +61,60 @@ func TestNew_ReadsEachDependencyOnceAndBuildsAllUseCases(t *testing.T) {
 }
 
 func TestStopJob_DelegatesToStopJobUseCase(t *testing.T) {
-	a, fb := newFixture()
+	a, fx := newFixture()
 
 	resp := a.StopJob(stop_job.StopJobRequest{JobID: "job-1"})
 
 	if resp.IsError {
 		t.Errorf("expected success, got %q", resp.Message)
 	}
-	if fb.dataPlane.DeleteJobMethod.CallCount != 1 {
+	if fx.dataPlane.DeleteJobMethod.CallCount != 1 {
 		t.Error("expected data plane DeleteJob to be called once")
 	}
-	if len(fb.dataPlane.DeleteJobMethod.Inputs) != 1 ||
-		fb.dataPlane.DeleteJobMethod.Inputs[0] != "job-1" {
+	if len(fx.dataPlane.DeleteJobMethod.Inputs) != 1 ||
+		fx.dataPlane.DeleteJobMethod.Inputs[0] != "job-1" {
 		t.Errorf("expected data plane job ID job-1")
 	}
 }
 
 func TestGetJobs_DelegatesToGetJobsUseCase(t *testing.T) {
-	a, fb := newFixture()
+	a, fx := newFixture()
 
 	resp := a.GetJobs()
 
 	if resp.IsError {
 		t.Errorf("expected success, got %q", resp.Message)
 	}
-	if fb.dataPlane.GetAllJobsMethod.CallCount != 1 {
+	if fx.dataPlane.GetAllJobsMethod.CallCount != 1 {
 		t.Error("expected data plane GetAllJobs to be called once")
 	}
-	if fb.serviceRepo.UpdateMethod.CallCount != 1 {
+	if fx.serviceRepo.UpdateMethod.CallCount != 1 {
 		t.Error("expected service repo UpdateWithDataPlane to be called once")
 	}
 }
 
 func TestGetJobLogs_DelegatesToGetJobLogsUseCase(t *testing.T) {
-	a, fb := newFixture()
+	a, fx := newFixture()
 
 	a.GetJobLogs(get_job_logs.GetJobLogsRequest{JobId: "job-1"})
 
-	if fb.dataPlane.GetJobLogsMethod.CallCount != 1 {
+	if fx.dataPlane.GetJobLogsMethod.CallCount != 1 {
 		t.Error("expected data plane GetJobLogs to be called once")
 	}
 }
 
 func TestGetJobResources_DelegatesToGetJobResourcesUseCase(t *testing.T) {
-	a, fb := newFixture()
+	a, fx := newFixture()
 
 	a.GetJobResources(get_job_resources.GetJobResourcesRequest{JobId: "job-1"})
 
-	if fb.dataPlane.GetJobResourcesMethod.CallCount != 1 {
+	if fx.dataPlane.GetJobResourcesMethod.CallCount != 1 {
 		t.Error("expected data plane GetJobResources to be called once")
 	}
 }
 
 func TestStartJob_RejectsInvalidRequestWithoutTouchingInfrastructure(t *testing.T) {
-	a, fb := newFixture()
+	a, fx := newFixture()
 
 	resp, err := a.StartJob(start_job.StartJobRequest{})
 
@@ -126,7 +124,7 @@ func TestStartJob_RejectsInvalidRequestWithoutTouchingInfrastructure(t *testing.
 	if !resp.IsError {
 		t.Error("expected an error response for an empty request")
 	}
-	if fb.codeRepo.SaveMethod.CallCount != 0 || fb.dataPlane.StartJobMethod.CallCount != 0 {
+	if fx.codeRepo.SaveMethod.CallCount != 0 || fx.dataPlane.StartJobMethod.CallCount != 0 {
 		t.Error("expected no infrastructure calls for an invalid request")
 	}
 }

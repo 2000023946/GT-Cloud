@@ -1,4 +1,4 @@
-package bootstrap
+package code_directory
 
 import (
 	"errors"
@@ -8,21 +8,21 @@ import (
 )
 
 // directoryFS permits deterministic failure tests without global OS overrides.
-type directoryFS interface {
+type DirectoryFS interface {
 	Stat(string) (os.FileInfo, error)
 	Mkdir(string, os.FileMode) error
 	Remove(string) error
 }
 
-type localDirectoryFS struct{}
+type LocalDirectoryFS struct{}
 
-func (localDirectoryFS) Stat(path string) (os.FileInfo, error)     { return os.Stat(path) }
-func (localDirectoryFS) Mkdir(path string, mode os.FileMode) error { return os.Mkdir(path, mode) }
-func (localDirectoryFS) Remove(path string) error                  { return os.Remove(path) }
+func (LocalDirectoryFS) Stat(path string) (os.FileInfo, error)     { return os.Stat(path) }
+func (LocalDirectoryFS) Mkdir(path string, mode os.FileMode) error { return os.Mkdir(path, mode) }
+func (LocalDirectoryFS) Remove(path string) error                  { return os.Remove(path) }
 
 // createCodeDirectory expects an absolute path. Success retains the directories.
 // On failure it rolls back only directories whose Mkdir calls succeeded here.
-func createCodeDirectory(root string, filesystem directoryFS) error {
+func CreateCodeDirectory(root string, filesystem DirectoryFS) error {
 	var missing []string
 	for path := root; ; path = filepath.Dir(path) {
 		info, err := filesystem.Stat(path)
@@ -55,7 +55,7 @@ func createCodeDirectory(root string, filesystem directoryFS) error {
 	return nil
 }
 
-func rollbackDirectories(created []string, filesystem directoryFS) error {
+func rollbackDirectories(created []string, filesystem DirectoryFS) error {
 	var failures []error
 	for i := len(created) - 1; i >= 0; i-- {
 		// Remove, unlike RemoveAll, refuses to delete a nonempty directory.

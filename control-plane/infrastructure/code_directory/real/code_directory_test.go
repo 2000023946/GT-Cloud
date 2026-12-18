@@ -1,4 +1,4 @@
-package bootstrap
+package code_directory
 
 import (
 	"errors"
@@ -9,30 +9,30 @@ import (
 )
 
 // These tests exercise real temporary directories and inject only the failure.
-type failingDirectoryFS struct {
-	localDirectoryFS
+type FailingDirectoryFS struct {
+	LocalDirectoryFS
 	mkdir  func(string, os.FileMode) error
 	remove func(string) error
 	stat   func(string) (os.FileInfo, error)
 }
 
-func (f failingDirectoryFS) Mkdir(path string, mode os.FileMode) error {
+func (f FailingDirectoryFS) Mkdir(path string, mode os.FileMode) error {
 	if f.mkdir != nil {
 		return f.mkdir(path, mode)
 	}
-	return f.localDirectoryFS.Mkdir(path, mode)
+	return f.LocalDirectoryFS.Mkdir(path, mode)
 }
-func (f failingDirectoryFS) Remove(path string) error {
+func (f FailingDirectoryFS) Remove(path string) error {
 	if f.remove != nil {
 		return f.remove(path)
 	}
-	return f.localDirectoryFS.Remove(path)
+	return f.LocalDirectoryFS.Remove(path)
 }
-func (f failingDirectoryFS) Stat(path string) (os.FileInfo, error) {
+func (f FailingDirectoryFS) Stat(path string) (os.FileInfo, error) {
 	if f.stat != nil {
 		return f.stat(path)
 	}
-	return f.localDirectoryFS.Stat(path)
+	return f.LocalDirectoryFS.Stat(path)
 }
 
 func TestCodeDirectorySuccessAndExistingData(t *testing.T) {
@@ -43,7 +43,7 @@ func TestCodeDirectorySuccessAndExistingData(t *testing.T) {
 	}
 	root := filepath.Join(base, "one", "two")
 	for _, path := range []string{root, root, base} {
-		if err := createCodeDirectory(path, localDirectoryFS{}); err != nil {
+		if err := CreateCodeDirectory(path, LocalDirectoryFS{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,7 +62,7 @@ func TestCodeDirectoryRollsBackOnlyCreatedDirectories(t *testing.T) {
 	root := filepath.Join(two, "three")
 	failure := errors.New("injected creation failure")
 	var removed []string
-	filesystem := failingDirectoryFS{
+	filesystem := FailingDirectoryFS{
 		mkdir: func(path string, mode os.FileMode) error {
 			if path == root {
 				return failure
@@ -71,7 +71,7 @@ func TestCodeDirectoryRollsBackOnlyCreatedDirectories(t *testing.T) {
 		},
 		remove: func(path string) error { removed = append(removed, path); return os.Remove(path) },
 	}
-	if err := createCodeDirectory(root, filesystem); !errors.Is(err, failure) {
+	if err := CreateCodeDirectory(root, filesystem); !errors.Is(err, failure) {
 		t.Fatalf("lost creation error: %v", err)
 	}
 	if !reflect.DeepEqual(removed, []string{two, one}) {
@@ -91,7 +91,7 @@ func TestCodeDirectoryPreservesNonemptyDirectory(t *testing.T) {
 	root := filepath.Join(one, "two")
 	keep := filepath.Join(one, "keep.txt")
 	failure := errors.New("injected creation failure")
-	filesystem := failingDirectoryFS{mkdir: func(path string, mode os.FileMode) error {
+	filesystem := FailingDirectoryFS{mkdir: func(path string, mode os.FileMode) error {
 		if path == root {
 			if err := os.WriteFile(keep, []byte("keep"), 0600); err != nil {
 				t.Fatal(err)
@@ -100,7 +100,7 @@ func TestCodeDirectoryPreservesNonemptyDirectory(t *testing.T) {
 		}
 		return os.Mkdir(path, mode)
 	}}
-	err := createCodeDirectory(root, filesystem)
+	err := CreateCodeDirectory(root, filesystem)
 	if !errors.Is(err, failure) {
 		t.Fatalf("lost creation error: %v", err)
 	}
@@ -119,7 +119,7 @@ func TestCodeDirectoryJoinsCleanupFailure(t *testing.T) {
 	root := filepath.Join(base, "one", "two")
 	creationError := errors.New("create failed")
 	cleanupError := errors.New("remove failed")
-	filesystem := failingDirectoryFS{
+	filesystem := FailingDirectoryFS{
 		mkdir: func(path string, mode os.FileMode) error {
 			if path == root {
 				return creationError
@@ -128,7 +128,7 @@ func TestCodeDirectoryJoinsCleanupFailure(t *testing.T) {
 		},
 		remove: func(string) error { return cleanupError },
 	}
-	err := createCodeDirectory(root, filesystem)
+	err := CreateCodeDirectory(root, filesystem)
 	if !errors.Is(err, creationError) || !errors.Is(err, cleanupError) {
 		t.Fatalf("missing joined errors: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestCodeDirectoryConcurrentCreationIsNotOwned(t *testing.T) {
 			one := filepath.Join(base, "one")
 			root := filepath.Join(one, "two")
 			failure := errors.New("later failure")
-			filesystem := failingDirectoryFS{mkdir: func(path string, mode os.FileMode) error {
+			filesystem := FailingDirectoryFS{mkdir: func(path string, mode os.FileMode) error {
 				if path == one {
 					var err error
 					if raceFile {
@@ -156,7 +156,7 @@ func TestCodeDirectoryConcurrentCreationIsNotOwned(t *testing.T) {
 				}
 				return failure
 			}}
-			if err := createCodeDirectory(root, filesystem); err == nil {
+			if err := CreateCodeDirectory(root, filesystem); err == nil {
 				t.Fatal("expected failure")
 			}
 			if _, err := os.Stat(one); err != nil {
@@ -169,22 +169,22 @@ func TestCodeDirectoryConcurrentCreationIsNotOwned(t *testing.T) {
 func TestCodeDirectoryInspectionAndFirstCreationErrors(t *testing.T) {
 	base := t.TempDir()
 	failure := errors.New("inspection failed")
-	filesystem := failingDirectoryFS{stat: func(string) (os.FileInfo, error) { return nil, failure }}
-	if err := createCodeDirectory(base, filesystem); !errors.Is(err, failure) {
+	filesystem := FailingDirectoryFS{stat: func(string) (os.FileInfo, error) { return nil, failure }}
+	if err := CreateCodeDirectory(base, filesystem); !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
-	filesystem = failingDirectoryFS{stat: func(string) (os.FileInfo, error) { return nil, os.ErrNotExist }}
-	if err := createCodeDirectory(filepath.VolumeName(base)+string(filepath.Separator), filesystem); !errors.Is(err, os.ErrNotExist) {
+	filesystem = FailingDirectoryFS{stat: func(string) (os.FileInfo, error) { return nil, os.ErrNotExist }}
+	if err := CreateCodeDirectory(filepath.VolumeName(base)+string(filepath.Separator), filesystem); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	filesystem = failingDirectoryFS{mkdir: func(string, os.FileMode) error { return failure }}
-	if err := createCodeDirectory(filepath.Join(base, "new"), filesystem); !errors.Is(err, failure) {
+	filesystem = FailingDirectoryFS{mkdir: func(string, os.FileMode) error { return failure }}
+	if err := CreateCodeDirectory(filepath.Join(base, "new"), filesystem); !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
 }
 
 func TestRollbackAlreadyRemovedDirectory(t *testing.T) {
-	if err := rollbackDirectories([]string{filepath.Join(t.TempDir(), "missing")}, localDirectoryFS{}); err != nil {
+	if err := rollbackDirectories([]string{filepath.Join(t.TempDir(), "missing")}, LocalDirectoryFS{}); err != nil {
 		t.Fatal(err)
 	}
 }

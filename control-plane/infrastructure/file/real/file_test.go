@@ -7,14 +7,14 @@ import (
 	"testing"
 )
 
-func TestFile_FileName(t *testing.T) {
+func TestFile_Filename(t *testing.T) {
 	file := &File{
 		File: &multipart.FileHeader{
 			Filename: "main.go",
 		},
 	}
 
-	result := file.FileName()
+	result := file.Filename()
 
 	if result != "main.go" {
 		t.Errorf("expected main.go, got %s", result)

@@ -8,8 +8,8 @@ func TestGetJobLogsResponseSuccess(t *testing.T) {
 
 	response := GetJobLogsResponseSuccess(stdout, stderr)
 
-	if response.isError {
-		t.Errorf("expected isError to be false, got true")
+	if response.IsError {
+		t.Errorf("expected IsError to be false, got true")
 	}
 
 	if response.Message != "" {
@@ -30,8 +30,8 @@ func TestGetJobLogsResponseError(t *testing.T) {
 
 	response := GetJobLogsResponseError(message)
 
-	if !response.isError {
-		t.Errorf("expected isError to be true, got false")
+	if !response.IsError {
+		t.Errorf("expected IsError to be true, got false")
 	}
 
 	if response.Message != message {
