@@ -14,12 +14,31 @@ func GetJobLogsController(app app.IApp, w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "missing job id", http.StatusBadRequest)
 		return
 	}
+
 	req := get_job_logs.GetJobLogsRequest{
 		JobId: jobID,
 	}
+
 	response := app.GetJobLogs(req)
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(response)
 
+	status := http.StatusOK
+	if response.IsError {
+		status = getJobLogsErrorStatus(response.ErrorType)
+	}
+
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(response)
+}
+
+func getJobLogsErrorStatus(errorType get_job_logs.GetJobLogsErrorType) int {
+	switch errorType {
+	case get_job_logs.GetJobLogsValidationFailed:
+		return http.StatusBadRequest
+	case get_job_logs.GetJobLogsDataPlaneFailed:
+		return http.StatusInternalServerError
+	default:
+		return http.StatusInternalServerError
+	}
 }

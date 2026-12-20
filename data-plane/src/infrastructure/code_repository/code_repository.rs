@@ -1,29 +1,36 @@
-use std::fs;
+use crate::ports::i_code_repository::{
+    ICodeRepository,
+    CodeRepositoryError,
+};
+use crate::ports::i_file_system::IFileSystem;
 
-use crate::ports::i_code_repository::ICodeRepository;
-pub struct CodeRepository {
-
+pub struct CodeRepository<T: IFileSystem> {
+    file_system: T,
 }
 
-impl CodeRepository {
-    pub fn new() -> Self {
-        Self{}
+impl<T: IFileSystem> CodeRepository<T> {
+    pub fn new(file_system: T) -> Self {
+        Self { file_system }
     }
 }
 
-impl ICodeRepository for  CodeRepository {
-
-    fn create(&self, code: Vec<u8>, path: String) -> Result<(), String> {
-        // save code file to disk on path
-        match fs::write(path, code) {
-            Ok(_) => {return Ok(())},
-            Err(error) => {return Err(error.to_string())}
-        }
+impl<T: IFileSystem> ICodeRepository for CodeRepository<T> {
+    fn create(
+        &self,
+        code: Vec<u8>,
+        path: String,
+    ) -> Result<(), CodeRepositoryError> {
+        self.file_system
+            .write_file(&path, &code)
+            .map_err(CodeRepositoryError::FileCreationFailed)
     }
-    fn delete(&self, path: String) -> Result<(), String> {
-        match fs::remove_dir_all(path).map_err(|e| e.to_string()) {
-            Ok(_) => {return Ok(())},
-            Err(error) => {return Err(error.to_string())}
-        }
+
+    fn delete(
+        &self,
+        path: String,
+    ) -> Result<(), CodeRepositoryError> {
+        self.file_system
+            .remove_directory_all(&path)
+            .map_err(CodeRepositoryError::FileDeletionFailed)
     }
 }

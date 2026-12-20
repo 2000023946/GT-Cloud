@@ -16,19 +16,23 @@ func TestGetJobLogsResponseSuccess(t *testing.T) {
 		t.Errorf("expected empty Message, got %q", response.Message)
 	}
 
-	if response.stdout != stdout {
-		t.Errorf("expected stdout %q, got %q", stdout, response.stdout)
+	if response.Stdout != stdout {
+		t.Errorf("expected stdout %q, got %q", stdout, response.Stdout)
 	}
 
-	if response.stderr != stderr {
-		t.Errorf("expected stderr %q, got %q", stderr, response.stderr)
+	if response.Stderr != stderr {
+		t.Errorf("expected stderr %q, got %q", stderr, response.Stderr)
+	}
+
+	if response.ErrorType != "" {
+		t.Errorf("expected empty ErrorType, got %q", response.ErrorType)
 	}
 }
 
-func TestGetJobLogsResponseError(t *testing.T) {
-	message := "failed to retrieve job logs"
+func TestGetJobLogsResponseValidationError(t *testing.T) {
+	message := "Job Id cannot be empty!"
 
-	response := GetJobLogsResponseError(message)
+	response := GetJobLogsResponseError(message, GetJobLogsValidationFailed)
 
 	if !response.IsError {
 		t.Errorf("expected IsError to be true, got false")
@@ -38,11 +42,43 @@ func TestGetJobLogsResponseError(t *testing.T) {
 		t.Errorf("expected Message %q, got %q", message, response.Message)
 	}
 
-	if response.stdout != "" {
-		t.Errorf("expected empty stdout, got %q", response.stdout)
+	if response.Stdout != "" {
+		t.Errorf("expected empty stdout, got %q", response.Stdout)
 	}
 
-	if response.stderr != "" {
-		t.Errorf("expected empty stderr, got %q", response.stderr)
+	if response.Stderr != "" {
+		t.Errorf("expected empty stderr, got %q", response.Stderr)
+	}
+
+	if response.ErrorType != GetJobLogsValidationFailed {
+		t.Errorf("expected ErrorType %q, got %q",
+			GetJobLogsValidationFailed, response.ErrorType)
+	}
+}
+
+func TestGetJobLogsResponseDataPlaneError(t *testing.T) {
+	message := "Job Logs could not be fetched!"
+
+	response := GetJobLogsResponseError(message, GetJobLogsDataPlaneFailed)
+
+	if !response.IsError {
+		t.Errorf("expected IsError to be true, got false")
+	}
+
+	if response.Message != message {
+		t.Errorf("expected Message %q, got %q", message, response.Message)
+	}
+
+	if response.Stdout != "" {
+		t.Errorf("expected empty stdout, got %q", response.Stdout)
+	}
+
+	if response.Stderr != "" {
+		t.Errorf("expected empty stderr, got %q", response.Stderr)
+	}
+
+	if response.ErrorType != GetJobLogsDataPlaneFailed {
+		t.Errorf("expected ErrorType %q, got %q",
+			GetJobLogsDataPlaneFailed, response.ErrorType)
 	}
 }

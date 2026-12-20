@@ -30,6 +30,10 @@ func TestStopJobUseCaseSuccess(t *testing.T) {
 		t.Errorf("expected IsError to be false")
 	}
 
+	if response.ErrorType != "" {
+		t.Errorf("expected empty error type, got %q", response.ErrorType)
+	}
+
 	if dataPlane.DeleteJobMethod.CallCount != 1 {
 		t.Errorf("expected 1 data plane DeleteJob call, got %d", dataPlane.DeleteJobMethod.CallCount)
 	}
@@ -76,6 +80,14 @@ func TestStopJobUseCaseDataPlaneError(t *testing.T) {
 		t.Errorf("expected an error response")
 	}
 
+	if response.ErrorType != StopJobDataPlaneFailed {
+		t.Errorf("expected error type %q, got %q", StopJobDataPlaneFailed, response.ErrorType)
+	}
+
+	if response.Message != "data plane deletion failed" {
+		t.Errorf("expected message %q, got %q", "data plane deletion failed", response.Message)
+	}
+
 	if repo.GetMethod.CallCount != 0 {
 		t.Errorf("expected repository Get not to be called, got %d calls", repo.GetMethod.CallCount)
 	}
@@ -108,6 +120,14 @@ func TestStopJobUseCaseGetRepositoryError(t *testing.T) {
 		t.Errorf("expected an error response")
 	}
 
+	if response.ErrorType != StopJobServiceRetrievalFailed {
+		t.Errorf("expected error type %q, got %q", StopJobServiceRetrievalFailed, response.ErrorType)
+	}
+
+	if response.Message != "service retrieval failed" {
+		t.Errorf("expected message %q, got %q", "service retrieval failed", response.Message)
+	}
+
 	if dataPlane.DeleteJobMethod.CallCount != 1 {
 		t.Errorf("expected 1 data plane DeleteJob call, got %d", dataPlane.DeleteJobMethod.CallCount)
 	}
@@ -138,6 +158,14 @@ func TestStopJobUseCaseCodeRepositoryError(t *testing.T) {
 
 	if response.IsSuccess || !response.IsError {
 		t.Errorf("expected an error response")
+	}
+
+	if response.ErrorType != StopJobCodeDeletionFailed {
+		t.Errorf("expected error type %q, got %q", StopJobCodeDeletionFailed, response.ErrorType)
+	}
+
+	if response.Message != "code deletion failed" {
+		t.Errorf("expected message %q, got %q", "code deletion failed", response.Message)
 	}
 
 	if dataPlane.DeleteJobMethod.CallCount != 1 {
@@ -174,6 +202,14 @@ func TestStopJobUseCaseServiceRepositoryDeleteError(t *testing.T) {
 
 	if response.IsSuccess || !response.IsError {
 		t.Errorf("expected an error response")
+	}
+
+	if response.ErrorType != StopJobServiceDeletionFailed {
+		t.Errorf("expected error type %q, got %q", StopJobServiceDeletionFailed, response.ErrorType)
+	}
+
+	if response.Message != "service deletion failed" {
+		t.Errorf("expected message %q, got %q", "service deletion failed", response.Message)
 	}
 
 	if dataPlane.DeleteJobMethod.CallCount != 1 {

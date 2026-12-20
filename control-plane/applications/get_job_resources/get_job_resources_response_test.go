@@ -39,21 +39,56 @@ func TestGetJobResourcesResponseSuccess(t *testing.T) {
 		if response.Message != "" {
 			t.Errorf("expected empty Message, got %q", response.Message)
 		}
+
+		if response.ErrorType != "" {
+			t.Errorf("expected empty ErrorType, got %q", response.ErrorType)
+		}
 	})
 }
 
 func TestGetJobResourcesResponseError(t *testing.T) {
-	t.Run("error response contains correct values", func(t *testing.T) {
-		message := "failed to retrieve job resources"
-
-		response := GetJobResourcesResponseError(message)
-
-		if !response.IsError {
-			t.Error("expected IsError to be true")
-		}
-
-		if response.Message != message {
-			t.Errorf("expected Message %q, got %q", message, response.Message)
-		}
+	t.Run("service retrieval error response", func(t *testing.T) {
+		testGetJobResourcesErrorResponse(
+			t,
+			"job not found",
+			GetJobResourcesServiceRetrievalFailed,
+		)
 	})
+
+	t.Run("data plane error response", func(t *testing.T) {
+		testGetJobResourcesErrorResponse(
+			t,
+			"failed to retrieve resources",
+			GetJobResourcesDataPlaneFailed,
+		)
+	})
+}
+
+func testGetJobResourcesErrorResponse(
+	t *testing.T,
+	message string,
+	errorType GetJobResourcesErrorType,
+) {
+	t.Helper()
+
+	response := GetJobResourcesResponseError(message, errorType)
+
+	if !response.IsError {
+		t.Error("expected IsError to be true")
+	}
+
+	if response.Message != message {
+		t.Errorf("expected Message %q, got %q", message, response.Message)
+	}
+
+	if response.ErrorType != errorType {
+		t.Errorf("expected ErrorType %q, got %q", errorType, response.ErrorType)
+	}
+
+	if response.CpuUsed != 0 ||
+		response.MemoryUsed != 0 ||
+		response.CpuMax != 0 ||
+		response.MemoryMax != 0 {
+		t.Error("expected resource values to be zero in error response")
+	}
 }

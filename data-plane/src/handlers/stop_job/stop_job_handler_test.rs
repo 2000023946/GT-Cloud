@@ -9,92 +9,32 @@ mod tests {
         routing::delete,
         Router,
     };
-    use std::sync::{Arc, Mutex};
+
+    use std::sync::Arc;
     use tower::ServiceExt;
 
-    use crate::{app::i_app::IApp, handlers::stop_job::stop_job_handler::stop_job_handler};
-    use crate::applications::{
-        get_job_logs::{
-            get_job_logs_request::GetJobLogsRequest,
-            get_job_logs_response::GetJobLogsResponse,
+    use crate::{
+        app::{
+            i_app::IApp,
+            mock_app::{MockApp, MockResponse},
         },
-        get_job_resources::{
-            get_job_resources_request::GetJobResourcesRequest,
-            get_job_resources_response::GetJobResourcesResponse,
+        applications::stop_job::stop_job_response::{
+            StopJobError,
+            StopJobResponse,
         },
-        get_jobs::get_jobs_response::GetJobsResponse,
-        start_job::{
-            start_job_request::StartJobRequest,
-            start_job_response::StartJobResponse,
+        handlers::{
+            handler_state::HandlerState,
+            stop_job::stop_job_handler::stop_job_handler,
         },
-        stop_job::stop_job_response::StopJobResponse,
     };
-    use crate::handlers::handler_state::HandlerState;
-
-    struct MockApp {
-        response: StopJobResponse,
-        received_job_id: Mutex<Option<String>>,
-    }
-
-    impl MockApp {
-        fn new(response: StopJobResponse) -> Self {
-            Self {
-                response,
-                received_job_id: Mutex::new(None),
-            }
-        }
-
-        fn get_received_job_id(&self) -> Option<String> {
-            self.received_job_id.lock().unwrap().clone()
-        }
-    }
-
-    impl IApp for MockApp {
-        fn start_job(&self, _: StartJobRequest) -> StartJobResponse {
-            unimplemented!()
-        }
-
-        fn stop_job(
-            &self,
-            request: crate::applications::stop_job::stop_job_request::StopJobRequest,
-        ) -> StopJobResponse {
-            *self.received_job_id.lock().unwrap() = Some(request.job_id);
-
-            StopJobResponse {
-                is_error: self.response.is_error,
-                is_success: self.response.is_success,
-                message: self.response.message.clone(),
-            }
-        }
-
-        fn get_jobs(&self) -> GetJobsResponse {
-            unimplemented!()
-        }
-
-        fn get_job_logs(
-            &self,
-            _: GetJobLogsRequest,
-        ) -> GetJobLogsResponse {
-            unimplemented!()
-        }
-
-        fn get_job_resources(
-            &self,
-            _: GetJobResourcesRequest,
-        ) -> GetJobResourcesResponse {
-            unimplemented!()
-        }
-    }
 
     async fn execute_handler(
-        mock_app: Arc<MockApp>,
+        app: Arc<dyn IApp>,
         job_id: &str,
     ) -> (StatusCode, Vec<u8>) {
-        let state = HandlerState {
-            app: mock_app,
-        };
+        let state = HandlerState { app };
 
-        let app = Router::new()
+        let router = Router::new()
             .route("/delete_job/{job_id}", delete(stop_job_handler))
             .with_state(state);
 
@@ -104,7 +44,7 @@ mod tests {
             .body(Body::empty())
             .unwrap();
 
-        let response = app.oneshot(request).await.unwrap();
+        let response = router.oneshot(request).await.unwrap();
 
         let status = response.status();
 
@@ -117,49 +57,98 @@ mod tests {
 
     #[tokio::test]
     async fn stop_job_success() {
-        let mock_app = Arc::new(MockApp::new(
-            StopJobResponse::success(),
-        ));
+        let app: Arc<dyn IApp> =
+            Arc::new(MockApp::new(MockResponse::Success));
 
         let (status, body) =
-            execute_handler(mock_app.clone(), "job-123").await;
+            execute_handler(app, "job-123").await;
 
         let response: StopJobResponse =
             serde_json::from_slice(&body).unwrap();
 
         assert_eq!(status, StatusCode::OK);
-        assert!(response.is_success);
         assert!(!response.is_error);
-        assert_eq!(response.message, "");
-
-        assert_eq!(
-            mock_app.get_received_job_id(),
-            Some("job-123".to_string())
-        );
+        assert_eq!(response.message, "Mock job stopped");
+        assert!(response.error.is_none());
     }
 
     #[tokio::test]
-    async fn stop_job_error() {
-        let error_message = "Failed to stop job".to_string();
-
-        let mock_app = Arc::new(MockApp::new(
-            StopJobResponse::error(error_message.clone()),
-        ));
+    async fn stop_job_runtime_stop_failed() {
+        let app: Arc<dyn IApp> =
+            Arc::new(MockApp::new(MockResponse::RuntimeStopFailed));
 
         let (status, body) =
-            execute_handler(mock_app.clone(), "job-456").await;
+            execute_handler(app, "job-456").await;
 
         let response: StopJobResponse =
             serde_json::from_slice(&body).unwrap();
 
-        assert_eq!(status, StatusCode::OK);
-        assert!(!response.is_success);
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert!(response.is_error);
-        assert_eq!(response.message, error_message);
-
         assert_eq!(
-            mock_app.get_received_job_id(),
-            Some("job-456".to_string())
+            response.message,
+            "Runtime stop failed: Mock runtime stop failure"
         );
+        assert!(matches!(
+            response.error,
+            Some(StopJobError::RuntimeStopFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn stop_job_runtime_cleanup_failed() {
+        let app: Arc<dyn IApp> =
+            Arc::new(MockApp::new(MockResponse::RuntimeCleanupFailed));
+
+        let (status, body) =
+            execute_handler(app, "job-456").await;
+
+        let response: StopJobResponse =
+            serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StopJobError::RuntimeCleanupFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn stop_job_resource_stop_failed() {
+        let app: Arc<dyn IApp> =
+            Arc::new(MockApp::new(MockResponse::ResourceStopFailed));
+
+        let (status, body) =
+            execute_handler(app, "job-456").await;
+
+        let response: StopJobResponse =
+            serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StopJobError::ResourceStopFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn stop_job_code_deletion_failed() {
+        let app: Arc<dyn IApp> =
+            Arc::new(MockApp::new(MockResponse::CodeDeletionFailed));
+
+        let (status, body) =
+            execute_handler(app, "job-456").await;
+
+        let response: StopJobResponse =
+            serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StopJobError::CodeDeletionFailed(_))
+        ));
     }
 }

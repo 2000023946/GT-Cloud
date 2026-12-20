@@ -3,7 +3,11 @@ mod tests {
     use std::sync::{Arc, Barrier};
     use std::thread;
 
-    use crate::infrastructure::runtime::runtime_facade::runtime_facade::RuntimeFacade;
+    use crate::infrastructure::file_system::real_file_system::RealFileSystem;
+use crate::infrastructure::process_spawner::linux_process_spawner::LinuxProcessSpawner;
+use crate::infrastructure::runtime::runtime_facade::runtime_facade::RuntimeFacade;
+use crate::infrastructure::stop_runtime_adapter::linux_stop_runtime_adapter::LinuxStopRuntimeOsAdapter;
+use crate::infrastructure::working_directory_manager::working_directory_manager::WorkingDirectoryManager;
 use crate::ports::runtime::Runtime;
 use crate::{
         domain::{
@@ -37,7 +41,11 @@ use crate::{
     fn test_multiple_jobs_run_concurrently() {
         const JOB_COUNT: usize = 4;
 
-        let facade = Arc::new(RuntimeFacade::new());
+        let facade = Arc::new(RuntimeFacade::new(
+            WorkingDirectoryManager::new(RealFileSystem),
+            LinuxProcessSpawner::new(),
+            LinuxStopRuntimeOsAdapter::new(),
+        ));
         let start_barrier = Arc::new(Barrier::new(JOB_COUNT));
 
         let jobs: Vec<Job> = (0..JOB_COUNT)

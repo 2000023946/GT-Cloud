@@ -1,48 +1,77 @@
+
 #[cfg(test)]
 mod tests {
-    use crate::applications::get_job_resources::get_job_resources_response::GetJobResourcesResponse;
+    use crate::applications::get_job_resources::get_job_resources_response::{GetJobResourcesError, GetJobResourcesResponse};
 
-    use super::*;
+use super::*;
 
     #[test]
-    fn test_success_response() {
-        let response = GetJobResourcesResponse::success(75.0_f32, 1024.0_f32);
+    fn create_success_returns_resource_usage() {
+        let response = GetJobResourcesResponse::create_success(45.5, 1024.0);
 
-        assert_eq!(response.cpu_usage, 75.0_f32);
-        assert_eq!(response.memory_usage, 1024.0_f32);
         assert!(!response.is_error);
-        assert_eq!(response.message, "");
+        assert_eq!(response.cpu_usage, 45.5);
+        assert_eq!(response.memory_usage, 1024.0);
+        assert_eq!(
+            response.message,
+            "Job resources successfully retrieved!"
+        );
+        assert!(response.error.is_none());
     }
 
     #[test]
-    fn test_error_response() {
-        let message = "Failed to retrieve job resources".to_string();
+    fn create_success_with_zero_usage() {
+        let response = GetJobResourcesResponse::create_success(0.0, 0.0);
 
-        let response = GetJobResourcesResponse::error(message.clone());
-
-        assert_eq!(response.cpu_usage, 0.0_f32);
-        assert_eq!(response.memory_usage, 0.0_f32);
-        assert!(response.is_error);
-        assert_eq!(response.message, message);
-    }
-
-    #[test]
-    fn test_success_response_with_zero_usage() {
-        let response = GetJobResourcesResponse::success(0.0_f32, 0.0_f32);
-
-        assert_eq!(response.cpu_usage, 0.0_f32);
-        assert_eq!(response.memory_usage, 0.0_f32);
         assert!(!response.is_error);
-        assert_eq!(response.message, "");
+        assert_eq!(response.cpu_usage, 0.0);
+        assert_eq!(response.memory_usage, 0.0);
+        assert!(response.error.is_none());
     }
 
     #[test]
-    fn test_error_response_with_empty_message() {
-        let response = GetJobResourcesResponse::error(String::new());
+    fn create_error_for_cpu_retrieval_failure() {
+        let response = GetJobResourcesResponse::create_error(
+            GetJobResourcesError::CpuRetrievalFailed(
+                "CPU file unavailable".to_string(),
+            ),
+        );
 
-        assert_eq!(response.cpu_usage, 0.0_f32);
-        assert_eq!(response.memory_usage, 0.0_f32);
         assert!(response.is_error);
-        assert!(response.message.is_empty());
+        assert_eq!(response.cpu_usage, 0.0);
+        assert_eq!(response.memory_usage, 0.0);
+        assert_eq!(
+            response.message,
+            "CPU usage retrieval failed: CPU file unavailable"
+        );
+
+        assert!(matches!(
+            response.error,
+            Some(GetJobResourcesError::CpuRetrievalFailed(message))
+                if message == "CPU file unavailable"
+        ));
+    }
+
+    #[test]
+    fn create_error_for_memory_retrieval_failure() {
+        let response = GetJobResourcesResponse::create_error(
+            GetJobResourcesError::MemoryRetrievalFailed(
+                "Memory file unavailable".to_string(),
+            ),
+        );
+
+        assert!(response.is_error);
+        assert_eq!(response.cpu_usage, 0.0);
+        assert_eq!(response.memory_usage, 0.0);
+        assert_eq!(
+            response.message,
+            "Memory usage retrieval failed: Memory file unavailable"
+        );
+
+        assert!(matches!(
+            response.error,
+            Some(GetJobResourcesError::MemoryRetrievalFailed(message))
+                if message == "Memory file unavailable"
+        ));
     }
 }

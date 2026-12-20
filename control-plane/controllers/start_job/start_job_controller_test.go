@@ -103,6 +103,7 @@ func TestStartJob(t *testing.T) {
 			t.Fatalf("failed to open uploaded file: %v", err)
 		}
 		defer opened.Close()
+
 		content, err := io.ReadAll(opened)
 		if err != nil {
 			t.Fatalf("failed to read uploaded file: %v", err)
@@ -124,23 +125,26 @@ func TestStartJob(t *testing.T) {
 		}
 	})
 
-	t.Run("missing code_file - passes nil CodeFile so the use case can reject it", func(t *testing.T) {
+	t.Run("missing code_file - returns validation error with 400", func(t *testing.T) {
 		mockApp := &app.MockApp{}
-		mockApp.StartJobMock.ReturnValue = start_job.StartJobResponseError(errors.New("Code File cannot be empty"))
+		mockApp.StartJobMock.ReturnValue = start_job.StartJobResponseError(
+			errors.New("Code File cannot be empty"),
+			start_job.StartJobValidationFailed,
+		)
 
 		req := newMultipartRequest(t, validFields(), nil)
 		rec := httptest.NewRecorder()
 
 		StartJob(mockApp, rec, req)
 
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected status %d, got %d", http.StatusBadRequest, rec.Code)
 		}
 		if mockApp.StartJobMock.CallCount != 1 {
 			t.Fatalf("expected StartJob called once, got count=%d", mockApp.StartJobMock.CallCount)
 		}
 		if mockApp.StartJobMock.Inputs[0].CodeFile != nil {
-			t.Errorf("expected CodeFile to be a nil interface, got %#v", mockApp.StartJobMock.Inputs[0].CodeFile)
+			t.Errorf("expected CodeFile to be nil, got %#v", mockApp.StartJobMock.Inputs[0].CodeFile)
 		}
 
 		var resp start_job.StartJobResponse
@@ -150,22 +154,35 @@ func TestStartJob(t *testing.T) {
 		if !resp.IsError || resp.Message != "Code File cannot be empty" {
 			t.Errorf("unexpected error response: %+v", resp)
 		}
+		if resp.ErrorType != start_job.StartJobValidationFailed {
+			t.Errorf("expected error type %q, got %q", start_job.StartJobValidationFailed, resp.ErrorType)
+		}
 	})
 
 	t.Run("missing resource fields - default to 0 and are left to the use case", func(t *testing.T) {
 		mockApp := &app.MockApp{}
+		mockApp.StartJobMock.ReturnValue = start_job.StartJobResponseError(
+			errors.New("invalid resource"),
+			start_job.StartJobResourceCreationFailed,
+		)
 
 		fields := validFields()
 		delete(fields, "cpu_resource")
 		delete(fields, "memory_resource")
+
 		req := newMultipartRequest(t, fields, []byte("x"))
 		rec := httptest.NewRecorder()
 
 		StartJob(mockApp, rec, req)
 
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected status %d, got %d", http.StatusBadRequest, rec.Code)
+		}
+
 		if mockApp.StartJobMock.CallCount != 1 {
 			t.Fatalf("expected StartJob called once, got count=%d", mockApp.StartJobMock.CallCount)
 		}
+
 		got := mockApp.StartJobMock.Inputs[0]
 		if got.CpuResource != 0 || got.MemoryResource != 0 {
 			t.Errorf("expected resources 0/0, got %d/%d", got.CpuResource, got.MemoryResource)
@@ -195,6 +212,7 @@ func TestStartJob(t *testing.T) {
 
 			fields := validFields()
 			fields[field] = "two"
+
 			req := newMultipartRequest(t, fields, []byte("x"))
 			rec := httptest.NewRecorder()
 
@@ -212,7 +230,58 @@ func TestStartJob(t *testing.T) {
 		})
 	}
 
-	t.Run("app returns error - responds 500", func(t *testing.T) {
+	t.Run("code repository error - responds 500", func(t *testing.T) {
+		mockApp := &app.MockApp{}
+		mockApp.StartJobMock.ReturnValue = start_job.StartJobResponseError(
+			errors.New("code save failed"),
+			start_job.StartJobCodeSaveFailed,
+		)
+
+		req := newMultipartRequest(t, validFields(), []byte("x"))
+		rec := httptest.NewRecorder()
+
+		StartJob(mockApp, rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, rec.Code)
+		}
+	})
+
+	t.Run("service repository error - responds 500", func(t *testing.T) {
+		mockApp := &app.MockApp{}
+		mockApp.StartJobMock.ReturnValue = start_job.StartJobResponseError(
+			errors.New("service creation failed"),
+			start_job.StartJobServiceCreationFailed,
+		)
+
+		req := newMultipartRequest(t, validFields(), []byte("x"))
+		rec := httptest.NewRecorder()
+
+		StartJob(mockApp, rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, rec.Code)
+		}
+	})
+
+	t.Run("data plane error - responds 500", func(t *testing.T) {
+		mockApp := &app.MockApp{}
+		mockApp.StartJobMock.ReturnValue = start_job.StartJobResponseError(
+			errors.New("data plane failed"),
+			start_job.StartJobDataPlaneFailed,
+		)
+
+		req := newMultipartRequest(t, validFields(), []byte("x"))
+		rec := httptest.NewRecorder()
+
+		StartJob(mockApp, rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, rec.Code)
+		}
+	})
+
+	t.Run("app returns unexpected error - responds 500", func(t *testing.T) {
 		mockApp := &app.MockApp{}
 		mockApp.StartJobMock.Err = errors.New("unexpected failure")
 

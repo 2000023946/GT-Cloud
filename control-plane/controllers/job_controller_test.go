@@ -70,7 +70,10 @@ func TestJobController(t *testing.T) {
 
 	t.Run("GetJobs delegates to get_jobs_controller", func(t *testing.T) {
 		mockApp := &app.MockApp{}
-		mockApp.GetJobsMock.ReturnValue = get_jobs.GetJobsResponse{IsError: true}
+		mockApp.GetJobsMock.ReturnValue = get_jobs.GetJobsResponse{
+			IsError: false,
+			Jobs:    []get_jobs.JobDto{},
+		}
 		controller := NewJobController(mockApp)
 
 		mux := http.NewServeMux()

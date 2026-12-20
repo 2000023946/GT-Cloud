@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex};
+
+use std::sync::Arc;
 
 use axum::{
     body::Body,
@@ -10,81 +11,30 @@ use http_body_util::BodyExt;
 use tower::ServiceExt;
 
 use crate::{
-    app::i_app::IApp, applications::{
-        get_job_logs::{
-            get_job_logs_request::GetJobLogsRequest,
-            get_job_logs_response::GetJobLogsResponse,
-        },
-        get_job_resources::{
-            get_job_resources_request::GetJobResourcesRequest,
-            get_job_resources_response::GetJobResourcesResponse,
-        },
-        get_jobs::get_jobs_response::GetJobsResponse,
-        start_job::{
-            start_job_request::StartJobRequest,
-            start_job_response::StartJobResponse,
-        },
-        stop_job::{
-            stop_job_request::StopJobRequest,
-            stop_job_response::StopJobResponse,
-        },
-    }, handlers::{
-        get_logs::get_logs_handler::get_logs_handler, handler_state::HandlerState,
+    app::{
+        i_app::IApp,
+        mock_app::{MockApp, MockResponse},
+    },
+    applications::get_job_logs::get_job_logs_response::{
+        GetJobLogsError,
+        GetJobLogsResponse,
+    },
+    handlers::{
+        get_logs::get_logs_handler::get_logs_handler,
+        handler_state::HandlerState,
     },
 };
 
-struct MockApp {
-    received_job_id: Mutex<Option<String>>,
-}
+async fn execute_handler(
+    app: Arc<dyn IApp>,
+) -> (StatusCode, Vec<u8>) {
+    let state = HandlerState { app };
 
-impl IApp for MockApp {
-    fn start_job(&self, _: StartJobRequest) -> StartJobResponse {
-        unimplemented!()
-    }
-
-    fn stop_job(&self, _: StopJobRequest) -> StopJobResponse {
-        unimplemented!()
-    }
-
-    fn get_jobs(&self) -> GetJobsResponse {
-        unimplemented!()
-    }
-
-    fn get_job_resources(
-        &self,
-        _: GetJobResourcesRequest,
-    ) -> GetJobResourcesResponse {
-        unimplemented!()
-    }
-
-    fn get_job_logs(
-        &self,
-        request: GetJobLogsRequest,
-    ) -> GetJobLogsResponse {
-        *self.received_job_id.lock().unwrap() = Some(request.job_id);
-
-        GetJobLogsResponse::success(
-            "stdout content".to_string(),
-            "stderr content".to_string(),
-        )
-    }
-}
-
-#[tokio::test]
-async fn test_get_logs_handler_success() {
-    let mock_app = Arc::new(MockApp {
-        received_job_id: Mutex::new(None),
-    });
-
-    let state = HandlerState {
-        app: mock_app.clone(),
-    };
-
-    let app = Router::new()
+    let router = Router::new()
         .route("/jobs/{job_id}/logs", get(get_logs_handler))
         .with_state(state);
 
-    let response = app
+    let response = router
         .oneshot(
             Request::builder()
                 .uri("/jobs/job-123/logs")
@@ -94,19 +44,103 @@ async fn test_get_logs_handler_success() {
         .await
         .unwrap();
 
-    assert_eq!(response.status(), StatusCode::OK);
+    let status = response.status();
 
-    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let body = response
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes();
+
+    (status, body.to_vec())
+}
+
+#[tokio::test]
+async fn get_logs_handler_returns_success() {
+    let app: Arc<dyn IApp> =
+        Arc::new(MockApp::new(MockResponse::Success));
+
+    let (status, body) = execute_handler(app).await;
 
     let actual: GetJobLogsResponse =
         serde_json::from_slice(&body).unwrap();
 
+    assert_eq!(status, StatusCode::OK);
     assert!(!actual.is_error);
-    assert_eq!(actual.stdout, "stdout content");
-    assert_eq!(actual.stderr, "stderr content");
+    assert_eq!(actual.stdout, "Mock stdout");
+    assert_eq!(actual.stderr, "Mock stderr");
+    assert!(actual.error.is_none());
+}
 
+#[tokio::test]
+async fn get_logs_handler_returns_directory_creation_failed() {
+    let app: Arc<dyn IApp> =
+        Arc::new(MockApp::new(MockResponse::DirectoryCreationFailed));
+
+    let (status, body) = execute_handler(app).await;
+
+    let actual: GetJobLogsResponse =
+        serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(actual.is_error);
     assert_eq!(
-        mock_app.received_job_id.lock().unwrap().as_deref(),
-        Some("job-123")
+        actual.message,
+        "Working directory creation failed: Mock directory creation failure"
     );
+    assert!(actual.stdout.is_empty());
+    assert!(actual.stderr.is_empty());
+    assert!(matches!(
+        actual.error,
+        Some(GetJobLogsError::DirectoryCreationFailed(_))
+    ));
+}
+
+#[tokio::test]
+async fn get_logs_handler_returns_stderr_retrieval_failed() {
+    let app: Arc<dyn IApp> =
+        Arc::new(MockApp::new(MockResponse::StderrRetrievalFailed));
+
+    let (status, body) = execute_handler(app).await;
+
+    let actual: GetJobLogsResponse =
+        serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(actual.is_error);
+    assert_eq!(
+        actual.message,
+        "Stderr retrieval failed: Mock stderr retrieval failure"
+    );
+    assert!(actual.stdout.is_empty());
+    assert!(actual.stderr.is_empty());
+    assert!(matches!(
+        actual.error,
+        Some(GetJobLogsError::StderrRetrievalFailed(_))
+    ));
+}
+
+#[tokio::test]
+async fn get_logs_handler_returns_stdout_retrieval_failed() {
+    let app: Arc<dyn IApp> =
+        Arc::new(MockApp::new(MockResponse::StdoutRetrievalFailed));
+
+    let (status, body) = execute_handler(app).await;
+
+    let actual: GetJobLogsResponse =
+        serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(actual.is_error);
+    assert_eq!(
+        actual.message,
+        "Stdout retrieval failed: Mock stdout retrieval failure"
+    );
+    assert!(actual.stdout.is_empty());
+    assert!(actual.stderr.is_empty());
+    assert!(matches!(
+        actual.error,
+        Some(GetJobLogsError::StdoutRetrievalFailed(_))
+    ));
 }

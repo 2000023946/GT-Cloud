@@ -1,14 +1,20 @@
+
+use serde::{Deserialize, Serialize};
+
 use crate::{
-    domain::job::Job,
-    infrastructure::resource_manager::{
-        start_resources::cgroup_os_adapter::CgroupOsAdapter,
-        states::resource_manager_state::ResourceManagerState,
-    },
+    domain::{globals::globals::{CPU_PERIOD_US, GT_CLOUD_CGROUP}, job::Job}, infrastructure::resource_manager::states::resource_manager_state::ResourceManagerState, ports::i_cgroups_os_adapter::{CgroupOsAdapter, CgroupOsError},
 };
 
-const CGROUP_ROOT: &str = "/sys/fs/cgroup/gt-cloud";
-// cgroup v2 CPU period in microseconds
-const CPU_PERIOD_US: u32 = 100_000;
+
+
+#[derive(Debug, Serialize, Deserialize)]
+pub enum StartResourcesError {
+    AllocationNotFound,
+    CgroupCreationFailed(CgroupOsError),
+    MemoryLimitWriteFailed(CgroupOsError),
+    CpuLimitWriteFailed(CgroupOsError),
+    ProcessAssignmentFailed(CgroupOsError),
+}
 
 pub struct StartResources<O: CgroupOsAdapter> {
     pub(crate) os_adapter: O,
@@ -24,42 +30,49 @@ impl<O: CgroupOsAdapter> StartResources<O> {
         state: &ResourceManagerState,
         job: &Job,
         pid: u32,
-    ) -> Result<(), String> {
+    ) -> Result<(), StartResourcesError> {
         let job_id = &job.id;
 
         let allocation = state
             .allocations
             .get(job_id)
-            .ok_or_else(|| format!(
-                "No allocation found for job {} — configure must be called before start",
-                job_id
-            ))?;
+            .ok_or(StartResourcesError::AllocationNotFound)?;
 
-        let cgroup_path = format!("{}/{}", CGROUP_ROOT, job_id);
+        let cgroup_path = format!("{}/{}", GT_CLOUD_CGROUP, job_id);
 
         // 1. Create the cgroup directory
-        self.os_adapter.create_dir(&cgroup_path)?;
+        self.os_adapter
+            .create_dir(&cgroup_path)
+            .map_err(StartResourcesError::CgroupCreationFailed)?;
 
         // 2. Set memory limit in bytes (memory is stored in MB)
         let memory_bytes = (allocation.memory * 1024.0 * 1024.0) as u64;
-        self.os_adapter.write_file(
-            &format!("{}/memory.max", cgroup_path),
-            &memory_bytes.to_string(),
-        )?;
+
+        self.os_adapter
+            .write_file(
+                &format!("{}/memory.max", cgroup_path),
+                &memory_bytes.to_string(),
+            )
+            .map_err(StartResourcesError::MemoryLimitWriteFailed)?;
 
         // 3. Set CPU limit: quota (us) and period (us)
-        //    cpu cores × period = quota  e.g. 2 cores × 100000 = 200000
+        // cpu cores × period = quota
         let cpu_quota = (allocation.cpu * CPU_PERIOD_US as f32) as u32;
-        self.os_adapter.write_file(
-            &format!("{}/cpu.max", cgroup_path),
-            &format!("{} {}", cpu_quota, CPU_PERIOD_US),
-        )?;
 
-        // 4. Add PID to cgroup — kernel enforces limits from this point
-        self.os_adapter.write_file(
-            &format!("{}/cgroup.procs", cgroup_path),
-            &pid.to_string(),
-        )?;
+        self.os_adapter
+            .write_file(
+                &format!("{}/cpu.max", cgroup_path),
+                &format!("{} {}", cpu_quota, CPU_PERIOD_US),
+            )
+            .map_err(StartResourcesError::CpuLimitWriteFailed)?;
+
+        // 4. Add PID to cgroup
+        self.os_adapter
+            .write_file(
+                &format!("{}/cgroup.procs", cgroup_path),
+                &pid.to_string(),
+            )
+            .map_err(StartResourcesError::ProcessAssignmentFailed)?;
 
         Ok(())
     }

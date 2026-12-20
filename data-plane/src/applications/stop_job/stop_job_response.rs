@@ -1,17 +1,50 @@
-use serde::{Serialize, Deserialize};
 
-#[derive(Serialize, Deserialize)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Serialize, Deserialize)]
+pub enum StopJobError {
+    RuntimeStopFailed(String),
+    RuntimeCleanupFailed(String),
+    ResourceStopFailed(String),
+    CodeDeletionFailed(String),
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 pub struct StopJobResponse {
     pub is_error: bool,
-    pub is_success: bool,
-    pub message: String
+    pub message: String,
+    pub error: Option<StopJobError>,
 }
 
 impl StopJobResponse {
-    pub fn success() -> Self {
-        Self { is_error: false, is_success: true, message: "".to_string() }
+    pub fn create_error(error: StopJobError) -> Self {
+        let message = match &error {
+            StopJobError::RuntimeStopFailed(msg) => {
+                format!("Runtime stop failed: {msg}")
+            }
+            StopJobError::RuntimeCleanupFailed(msg) => {
+                format!("Runtime cleanup failed: {msg}")
+            }
+            StopJobError::ResourceStopFailed(msg) => {
+                format!("Resource stop failed: {msg}")
+            }
+            StopJobError::CodeDeletionFailed(msg) => {
+                format!("Code deletion failed: {msg}")
+            }
+        };
+
+        Self {
+            is_error: true,
+            message,
+            error: Some(error),
+        }
     }
-    pub fn error(message: String) -> Self {
-        Self { is_error: true, is_success: false, message: message }
+
+    pub fn create_success(message: String) -> Self {
+        Self {
+            is_error: false,
+            message,
+            error: None,
+        }
     }
 }

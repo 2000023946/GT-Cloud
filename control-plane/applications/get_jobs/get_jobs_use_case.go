@@ -14,20 +14,22 @@ func NewGetJobsUseCase(
 	serviceRepo repository.IServiceRepository,
 	dataPlane application.IDataPlane,
 ) *GetJobsUseCase {
-	return &GetJobsUseCase{serviceRepo: serviceRepo, dataPlane: dataPlane}
+	return &GetJobsUseCase{
+		serviceRepo: serviceRepo,
+		dataPlane:   dataPlane,
+	}
 }
 
 func (s *GetJobsUseCase) Execute() GetJobsResponse {
-	// calls the service repo and then returns if there is error returns proper response object
-	data_plane_jobs, err := s.dataPlane.GetAllJobs()
+	dataPlaneJobs, err := s.dataPlane.GetAllJobs()
 	if err != nil {
-		return GetJobsResponseError(err.Error())
+		return GetJobsResponseError(err.Error(), GetJobsDataPlaneFailed)
 	}
 
-	// update the service Repo with the data plane and return the updated list
-	updated_services, err := s.serviceRepo.UpdateWithDataPlane(data_plane_jobs)
+	updatedServices, err := s.serviceRepo.UpdateWithDataPlane(dataPlaneJobs)
 	if err != nil {
-		return GetJobsResponseError(err.Error())
+		return GetJobsResponseError(err.Error(), GetJobsServiceSynchronizationFailed)
 	}
-	return GetJobsResponseSuccess(updated_services)
+
+	return GetJobsResponseSuccess(updatedServices)
 }

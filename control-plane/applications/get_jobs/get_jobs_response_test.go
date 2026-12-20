@@ -28,6 +28,10 @@ func TestGetJobsResponseSuccess(t *testing.T) {
 		t.Errorf("expected empty Message, got %q", response.Message)
 	}
 
+	if response.ErrorType != "" {
+		t.Errorf("expected empty ErrorType, got %q", response.ErrorType)
+	}
+
 	expectedDtos := CreateJobDtos(services)
 
 	if len(response.Jobs) != len(expectedDtos) {
@@ -70,6 +74,10 @@ func TestGetJobsResponseSuccessEmptyServices(t *testing.T) {
 		t.Errorf("expected empty Message, got %q", response.Message)
 	}
 
+	if response.ErrorType != "" {
+		t.Errorf("expected empty ErrorType, got %q", response.ErrorType)
+	}
+
 	if len(response.Jobs) != 0 {
 		t.Errorf("expected 0 jobs, got %d", len(response.Jobs))
 	}
@@ -77,8 +85,9 @@ func TestGetJobsResponseSuccessEmptyServices(t *testing.T) {
 
 func TestGetJobsResponseError(t *testing.T) {
 	message := "failed to retrieve jobs"
+	errorType := GetJobsDataPlaneFailed
 
-	response := GetJobsResponseError(message)
+	response := GetJobsResponseError(message, errorType)
 
 	if !response.IsError {
 		t.Errorf("expected IsError to be true, got false")
@@ -86,6 +95,10 @@ func TestGetJobsResponseError(t *testing.T) {
 
 	if response.Message != message {
 		t.Errorf("expected Message %q, got %q", message, response.Message)
+	}
+
+	if response.ErrorType != errorType {
+		t.Errorf("expected ErrorType %q, got %q", errorType, response.ErrorType)
 	}
 
 	if len(response.Jobs) != 0 {

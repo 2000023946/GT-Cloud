@@ -13,15 +13,20 @@ func NewGetJobLogsUseCase(dataPlane application.IDataPlane) *GetJobLogsUseCase {
 }
 
 func (s *GetJobLogsUseCase) Execute(request GetJobLogsRequest) GetJobLogsResponse {
-	// validates the reqeust object
 	if !request.Validate() {
-		return GetJobLogsResponseError("Job Id cannot be empty!")
+		return GetJobLogsResponseError(
+			"Job Id cannot be empty!",
+			GetJobLogsValidationFailed,
+		)
 	}
-	// calls the data plane
+
 	jobLogs, err := s.DataPlane.GetJobLogs(request.JobId)
 	if err != nil {
-		return GetJobLogsResponseError("Job Logs could not be fetched!")
+		return GetJobLogsResponseError(
+			"Job Logs could not be fetched!",
+			GetJobLogsDataPlaneFailed,
+		)
 	}
-	// creates the response based on the data plane result
+
 	return GetJobLogsResponseSuccess(jobLogs.Stdout, jobLogs.Stderr)
 }

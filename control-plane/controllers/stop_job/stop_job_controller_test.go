@@ -6,9 +6,15 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"errors"
+
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/app"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/stop_job"
 )
+
+func errForStopJobTest() error {
+	return errors.New("stop job failed")
+}
 
 func TestStopJob(t *testing.T) {
 	t.Run("success - calls app.StopJob with path id and returns JSON", func(t *testing.T) {
@@ -68,31 +74,64 @@ func TestStopJob(t *testing.T) {
 		}
 	})
 
-	t.Run("app returns error response - serializes error payload", func(t *testing.T) {
-		mockApp := &app.MockApp{}
-		mockApp.StopJobMock.ReturnValue = stop_job.StopJobResponseError("job not found")
-
-		mux := http.NewServeMux()
-		mux.HandleFunc("DELETE /jobs/{id}", func(w http.ResponseWriter, r *http.Request) {
-			StopJob(mockApp, w, r)
-		})
-
-		req := httptest.NewRequest(http.MethodDelete, "/jobs/missing-999", nil)
-		rec := httptest.NewRecorder()
-
-		mux.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
-		}
-
-		var got stop_job.StopJobResponse
-		if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
-			t.Fatalf("failed to decode JSON response: %v", err)
-		}
-
-		if got.IsSuccess || !got.IsError || got.Message != "job not found" {
-			t.Errorf("unexpected error response: %+v", got)
-		}
+	t.Run("data plane error - returns 500", func(t *testing.T) {
+		testStopJobErrorStatus(t, stop_job.StopJobDataPlaneFailed)
 	})
+
+	t.Run("service retrieval error - returns 500", func(t *testing.T) {
+		testStopJobErrorStatus(t, stop_job.StopJobServiceRetrievalFailed)
+	})
+
+	t.Run("code deletion error - returns 500", func(t *testing.T) {
+		testStopJobErrorStatus(t, stop_job.StopJobCodeDeletionFailed)
+	})
+
+	t.Run("service deletion error - returns 500", func(t *testing.T) {
+		testStopJobErrorStatus(t, stop_job.StopJobServiceDeletionFailed)
+	})
+
+	t.Run("unknown error type - returns 500", func(t *testing.T) {
+		testStopJobErrorStatus(t, stop_job.StopJobErrorType("UNKNOWN"))
+	})
+}
+
+func testStopJobErrorStatus(t *testing.T, errorType stop_job.StopJobErrorType) {
+	t.Helper()
+
+	mockApp := &app.MockApp{}
+	mockApp.StopJobMock.ReturnValue = stop_job.StopJobResponseError(
+		errForStopJobTest(),
+		errorType,
+	)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("DELETE /jobs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		StopJob(mockApp, w, r)
+	})
+
+	req := httptest.NewRequest(http.MethodDelete, "/jobs/job-123", nil)
+	rec := httptest.NewRecorder()
+
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, rec.Code)
+	}
+
+	if !mockApp.StopJobMock.Called || mockApp.StopJobMock.CallCount != 1 {
+		t.Fatalf("expected StopJob called once, got count=%d", mockApp.StopJobMock.CallCount)
+	}
+
+	var got stop_job.StopJobResponse
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("failed to decode JSON response: %v", err)
+	}
+
+	if got.IsSuccess || !got.IsError {
+		t.Errorf("expected error response, got %+v", got)
+	}
+
+	if got.ErrorType != errorType {
+		t.Errorf("expected error type %q, got %q", errorType, got.ErrorType)
+	}
 }

@@ -22,6 +22,25 @@ func StopJob(app app.IApp, w http.ResponseWriter, r *http.Request) {
 	response := app.StopJob(req)
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(response)
 
+	status := http.StatusOK
+	if response.IsError {
+		status = stopJobErrorStatus(response.ErrorType)
+	}
+
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(response)
+}
+
+func stopJobErrorStatus(errorType stop_job.StopJobErrorType) int {
+	switch errorType {
+	case stop_job.StopJobDataPlaneFailed,
+		stop_job.StopJobServiceRetrievalFailed,
+		stop_job.StopJobCodeDeletionFailed,
+		stop_job.StopJobServiceDeletionFailed:
+		return http.StatusInternalServerError
+
+	default:
+		return http.StatusInternalServerError
+	}
 }

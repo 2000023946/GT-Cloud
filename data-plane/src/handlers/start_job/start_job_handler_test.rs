@@ -1,139 +1,211 @@
 
 #[cfg(test)]
 mod tests {
-    use axum::Json;
-use axum::extract::State;
+    use super::*;
 
-use super::*;
     use std::sync::Arc;
 
-    use crate::app::i_app::IApp;
-    use crate::applications::start_job::start_job_request::StartJobRequest;
-use crate::applications::start_job::start_job_response::StartJobResponse;
-use crate::applications::{
-        get_job_logs::{
-            get_job_logs_request::GetJobLogsRequest,
-            get_job_logs_response::GetJobLogsResponse,
+    use axum::{
+        extract::State,
+        Json,
+        http::StatusCode,
+    };
+
+    use crate::{
+        app::{
+            i_app::IApp,
+            mock_app::{MockApp, MockResponse},
         },
-        get_job_resources::{
-            get_job_resources_request::GetJobResourcesRequest,
-            get_job_resources_response::GetJobResourcesResponse,
+        applications::start_job::{
+            start_job_request::StartJobRequest,
+            start_job_response::{
+                StartJobError,
+                StartJobResponse,
+            },
         },
-        get_jobs::get_jobs_response::GetJobsResponse,
-        stop_job::{
-            stop_job_request::StopJobRequest,
-            stop_job_response::StopJobResponse,
+        handlers::{
+            handler_state::HandlerState,
+            start_job::start_job_handler::start_job_handler,
         },
     };
 
-    use crate::handlers::handler_state::HandlerState;
-use crate::handlers::start_job::start_job_handler::start_job_handler;
-
-    struct MockApp {
-        response: StartJobResponse,
+    fn create_request() -> StartJobRequest {
+        StartJobRequest::new(
+            "1".to_string(),
+            "test-job".to_string(),
+            2.0,
+            1024.0,
+            "/tmp/test".to_string(),
+            vec![1, 2, 3],
+            "cargo run".to_string(),
+            vec![],
+        )
+        .unwrap()
     }
 
-    impl IApp for MockApp {
-        fn start_job(
-            &self,
-            _request: StartJobRequest,
-        ) -> StartJobResponse {
-            StartJobResponse {
-                is_error: self.response.is_error,
-                message: self.response.message.clone(),
-            }
-        }
-
-        fn stop_job(&self, _request: StopJobRequest) -> StopJobResponse {
-            unimplemented!()
-        }
-
-        fn get_jobs(&self) -> GetJobsResponse {
-            unimplemented!()
-        }
-
-        fn get_job_logs(
-            &self,
-            _request: GetJobLogsRequest,
-        ) -> GetJobLogsResponse {
-            unimplemented!()
-        }
-
-        fn get_job_resources(
-            &self,
-            _request: GetJobResourcesRequest,
-        ) -> GetJobResourcesResponse {
-            unimplemented!()
-        }
+    fn create_state(response: MockResponse) -> HandlerState {
+        let app: Arc<dyn IApp> = Arc::new(MockApp::new(response));
+        HandlerState { app }
     }
 
     #[tokio::test]
     async fn start_job_returns_success_response() {
-        // Arrange
-        let mock_app = MockApp {
-            response: StartJobResponse::create_success(
-                "Job started successfully".to_string(),
-            ),
-        };
+        let state = create_state(MockResponse::Success);
 
-        let state = HandlerState {
-            app: Arc::new(mock_app),
-        };
+        let result = start_job_handler(
+            State(state),
+            Json(create_request()),
+        )
+        .await;
 
-        let request = StartJobRequest::new(
-            "1".to_string(),
-            "test-job".to_string(),
-            2.0,
-            1024.0,
-            "/tmp/test".to_string(),
-            vec![1, 2, 3],
-            "cargo run".to_string(),
-        ).unwrap();
+        let Json(response) = result.unwrap();
 
-        // Act
-        let Json(response) =
-            start_job_handler(
-                State(state),
-                Json(request),
-            ).await;
-
-        // Assert
         assert!(!response.is_error);
-        assert_eq!(response.message, "Job started successfully");
+        assert_eq!(response.message, "Mock job started");
+        assert!(response.error.is_none());
     }
 
     #[tokio::test]
-    async fn start_job_returns_error_response() {
-        // Arrange
-        let mock_app = MockApp {
-            response: StartJobResponse::create_error(
-                "Failed to start job".to_string(),
-            ),
-        };
+    async fn start_job_returns_job_creation_failed() {
+        let state = create_state(MockResponse::JobCreationFailed);
 
-        let state = HandlerState {
-            app: Arc::new(mock_app),
-        };
+        let result = start_job_handler(
+            State(state),
+            Json(create_request()),
+        )
+        .await;
 
-        let request = StartJobRequest::new(
-            "1".to_string(),
-            "test-job".to_string(),
-            2.0,
-            1024.0,
-            "/tmp/test".to_string(),
-            vec![1, 2, 3],
-            "cargo run".to_string(),
-        ).unwrap();
+        let (status, Json(response)) = result.unwrap_err();
 
-        // Act
-        let Json(response) =
-            start_job_handler(
-                State(state),
-                Json(request),
-            ).await;
-
-        // Assert
+        assert_eq!(status, StatusCode::BAD_REQUEST);
         assert!(response.is_error);
-        assert_eq!(response.message, "Failed to start job");
+        assert!(matches!(
+            response.error,
+            Some(StartJobError::JobCreationFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn start_job_returns_code_repository_failed() {
+        let state = create_state(MockResponse::CodeRepositoryFailed);
+
+        let result = start_job_handler(
+            State(state),
+            Json(create_request()),
+        )
+        .await;
+
+        let (status, Json(response)) = result.unwrap_err();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StartJobError::CodeRepositoryFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn start_job_returns_resource_configuration_failed() {
+        let state = create_state(MockResponse::ResourceConfigurationFailed);
+
+        let result = start_job_handler(
+            State(state),
+            Json(create_request()),
+        )
+        .await;
+
+        let (status, Json(response)) = result.unwrap_err();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StartJobError::ResourceConfigurationFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn start_job_returns_runtime_configuration_failed() {
+        let state = create_state(MockResponse::RuntimeConfigurationFailed);
+
+        let result = start_job_handler(
+            State(state),
+            Json(create_request()),
+        )
+        .await;
+
+        let (status, Json(response)) = result.unwrap_err();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StartJobError::RuntimeConfigurationFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn start_job_returns_runtime_start_failed() {
+        let state = create_state(MockResponse::RuntimeStartFailed);
+
+        let result = start_job_handler(
+            State(state),
+            Json(create_request()),
+        )
+        .await;
+
+        let (status, Json(response)) = result.unwrap_err();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert_eq!(
+            response.message,
+            "Runtime start failed: Mock runtime start failure"
+        );
+        assert!(matches!(
+            response.error,
+            Some(StartJobError::RuntimeStartFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn start_job_returns_get_pid_failed() {
+        let state = create_state(MockResponse::GetPidFailed);
+
+        let result = start_job_handler(
+            State(state),
+            Json(create_request()),
+        )
+        .await;
+
+        let (status, Json(response)) = result.unwrap_err();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StartJobError::GetPidFailed(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn start_job_returns_resource_start_failed() {
+        let state = create_state(MockResponse::ResourceStartFailed);
+
+        let result = start_job_handler(
+            State(state),
+            Json(create_request()),
+        )
+        .await;
+
+        let (status, Json(response)) = result.unwrap_err();
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StartJobError::ResourceStartFailed(_))
+        ));
     }
 }

@@ -35,6 +35,10 @@ func TestStartJobUseCase_Execute(t *testing.T) {
 			t.Error("expected error response")
 		}
 
+		if response.ErrorType != StartJobValidationFailed {
+			t.Errorf("expected error type %q, got %q", StartJobValidationFailed, response.ErrorType)
+		}
+
 		if codeRepo.SaveMethod.Called ||
 			serviceRepo.CreateMethod.Called ||
 			dataPlane.StartJobMethod.Called {
@@ -69,6 +73,14 @@ func TestStartJobUseCase_Execute(t *testing.T) {
 
 		if !response.IsError {
 			t.Error("expected error response")
+		}
+
+		if response.ErrorType != StartJobValidationFailed {
+			t.Errorf(
+				"expected error type %q, got %q",
+				StartJobValidationFailed,
+				response.ErrorType,
+			)
 		}
 
 		if codeRepo.SaveMethod.Called ||
@@ -107,6 +119,10 @@ func TestStartJobUseCase_Execute(t *testing.T) {
 
 		if response.Message != expectedErr.Error() {
 			t.Errorf("expected message %q, got %q", expectedErr.Error(), response.Message)
+		}
+
+		if response.ErrorType != StartJobCodeSaveFailed {
+			t.Errorf("expected error type %q, got %q", StartJobCodeSaveFailed, response.ErrorType)
 		}
 
 		if !codeRepo.SaveMethod.Called {
@@ -150,6 +166,10 @@ func TestStartJobUseCase_Execute(t *testing.T) {
 			t.Errorf("expected message %q, got %q", expectedErr.Error(), response.Message)
 		}
 
+		if response.ErrorType != StartJobServiceCreationFailed {
+			t.Errorf("expected error type %q, got %q", StartJobServiceCreationFailed, response.ErrorType)
+		}
+
 		if !codeRepo.SaveMethod.Called || !serviceRepo.CreateMethod.Called {
 			t.Error("expected code repository and service repository to be called")
 		}
@@ -190,6 +210,10 @@ func TestStartJobUseCase_Execute(t *testing.T) {
 			t.Errorf("expected message %q, got %q", expectedErr.Error(), response.Message)
 		}
 
+		if response.ErrorType != StartJobDataPlaneFailed {
+			t.Errorf("expected error type %q, got %q", StartJobDataPlaneFailed, response.ErrorType)
+		}
+
 		if !codeRepo.SaveMethod.Called ||
 			!serviceRepo.CreateMethod.Called ||
 			!dataPlane.StartJobMethod.Called {
@@ -224,6 +248,10 @@ func TestStartJobUseCase_Execute(t *testing.T) {
 
 		if response.Message != "Job has successfully been started" {
 			t.Errorf("unexpected response message: %s", response.Message)
+		}
+
+		if response.ErrorType != "" {
+			t.Errorf("expected empty error type for success, got %q", response.ErrorType)
 		}
 
 		if !codeRepo.SaveMethod.Called ||

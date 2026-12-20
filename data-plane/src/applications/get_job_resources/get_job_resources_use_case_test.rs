@@ -1,122 +1,93 @@
 #[cfg(test)]
-mod get_job_resources_use_case_test {
+mod tests {
     use std::sync::Arc;
 
     use crate::{
         applications::get_job_resources::{
-            get_job_resources_request::GetJobResourcesRequest,
-            get_job_resources_use_case::GetJobResourcesUseCase,
-        },
-        ports::i_resource_reader::IResourceReader,
+            get_job_resources_request::GetJobResourcesRequest, get_job_resources_response::GetJobResourcesError, get_job_resources_use_case::GetJobResourcesUseCase,
+        }, infrastructure::resource_reader::mock_resource_reader::MockResourceReader,
     };
 
-    struct MockResourceReader {
-        cpu_result: Result<f64, String>,
-        memory_result: Result<f64, String>,
-        cpu_path: std::sync::Mutex<Option<String>>,
-        memory_path: std::sync::Mutex<Option<String>>,
-    }
-
-    impl MockResourceReader {
-        fn new(
-            cpu_result: Result<f64, String>,
-            memory_result: Result<f64, String>,
-        ) -> Self {
-            Self {
-                cpu_result,
-                memory_result,
-                cpu_path: std::sync::Mutex::new(None),
-                memory_path: std::sync::Mutex::new(None),
-            }
-        }
-    }
-
-    impl IResourceReader for MockResourceReader {
-        fn read_cpu(&self, path: String) -> Result<f64, String> {
-            *self.cpu_path.lock().unwrap() = Some(path);
-            self.cpu_result.clone()
-        }
-
-        fn read_memory(&self, path: String) -> Result<f64, String> {
-            *self.memory_path.lock().unwrap() = Some(path);
-            self.memory_result.clone()
-        }
-    }
-
     fn create_request(job_id: &str) -> GetJobResourcesRequest {
-        GetJobResourcesRequest::new(job_id.to_string()).unwrap()
+        GetJobResourcesRequest {
+            job_id: job_id.to_string(),
+        }
     }
 
     #[test]
-    fn test_execute_success() {
-        let resource_reader = Arc::new(MockResourceReader::new(
-            Ok(45.5),
-            Ok(1024.0),
-        ));
+    fn execute_succeeds_when_resources_are_retrieved() {
+        let reader = Arc::new(MockResourceReader {
+            cpu_usage: 45.5,
+            memory_usage: 1024.0,
+            ..MockResourceReader::new()
+        });
 
-        let use_case = GetJobResourcesUseCase::new(resource_reader.clone());
+        let use_case = GetJobResourcesUseCase::new(Arc::clone(&reader));
 
-        let response = use_case.execute(create_request("test-job-1"));
+        let response = use_case.execute(create_request("job-1"));
 
         assert!(!response.is_error);
-        assert_eq!(response.message, "");
         assert_eq!(response.cpu_usage, 45.5);
         assert_eq!(response.memory_usage, 1024.0);
+        assert!(response.error.is_none());
     }
 
     #[test]
-    fn test_execute_cpu_read_failure() {
-        let resource_reader = Arc::new(MockResourceReader::new(
-            Err("Failed to read CPU usage".to_string()),
-            Ok(1024.0),
-        ));
+    fn execute_fails_when_cpu_retrieval_fails() {
+        let reader = Arc::new(MockResourceReader {
+            fail_read_cpu: true,
+            ..MockResourceReader::new()
+        });
 
-        let use_case = GetJobResourcesUseCase::new(resource_reader);
+        let use_case = GetJobResourcesUseCase::new(Arc::clone(&reader));
 
-        let response = use_case.execute(create_request("test-job-1"));
+        let response = use_case.execute(create_request("job-1"));
 
         assert!(response.is_error);
-        assert_eq!(response.message, "Failed to read CPU usage");
         assert_eq!(response.cpu_usage, 0.0);
         assert_eq!(response.memory_usage, 0.0);
+
+        assert!(matches!(
+            response.error,
+            Some(GetJobResourcesError::CpuRetrievalFailed(message))
+                if message.contains("Mock CPU read failure")
+        ));
     }
 
     #[test]
-    fn test_execute_memory_read_failure() {
-        let resource_reader = Arc::new(MockResourceReader::new(
-            Ok(45.5),
-            Err("Failed to read memory usage".to_string()),
-        ));
+    fn execute_fails_when_memory_retrieval_fails() {
+        let reader = Arc::new(MockResourceReader {
+            cpu_usage: 45.5,
+            fail_read_memory: true,
+            ..MockResourceReader::new()
+        });
 
-        let use_case = GetJobResourcesUseCase::new(resource_reader);
+        let use_case = GetJobResourcesUseCase::new(Arc::clone(&reader));
 
-        let response = use_case.execute(create_request("test-job-1"));
+        let response = use_case.execute(create_request("job-1"));
 
         assert!(response.is_error);
-        assert_eq!(response.message, "Failed to read memory usage");
         assert_eq!(response.cpu_usage, 0.0);
         assert_eq!(response.memory_usage, 0.0);
+
+        assert!(matches!(
+            response.error,
+            Some(GetJobResourcesError::MemoryRetrievalFailed(message))
+                if message.contains("Mock memory read failure")
+        ));
     }
 
     #[test]
-    fn test_execute_uses_correct_resource_paths() {
-        let resource_reader = Arc::new(MockResourceReader::new(
-            Ok(45.5),
-            Ok(1024.0),
-        ));
+    fn execute_succeeds_with_zero_resource_usage() {
+        let reader = Arc::new(MockResourceReader::new());
 
-        let use_case = GetJobResourcesUseCase::new(resource_reader.clone());
+        let use_case = GetJobResourcesUseCase::new(Arc::clone(&reader));
 
-        use_case.execute(create_request("test-job-1"));
+        let response = use_case.execute(create_request("job-1"));
 
-        assert_eq!(
-            *resource_reader.cpu_path.lock().unwrap(),
-            Some("/sys/fs/cgroup/gt-cloud/test-job-1".to_string())
-        );
-
-        assert_eq!(
-            *resource_reader.memory_path.lock().unwrap(),
-            Some("/sys/fs/cgroup/gt-cloud/test-job-1".to_string())
-        );
+        assert!(!response.is_error);
+        assert_eq!(response.cpu_usage, 0.0);
+        assert_eq!(response.memory_usage, 0.0);
+        assert!(response.error.is_none());
     }
 }

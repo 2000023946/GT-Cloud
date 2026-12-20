@@ -1,5 +1,12 @@
 package get_job_resources
 
+type GetJobResourcesErrorType string
+
+const (
+	GetJobResourcesServiceRetrievalFailed GetJobResourcesErrorType = "SERVICE_RETRIEVAL_FAILED"
+	GetJobResourcesDataPlaneFailed        GetJobResourcesErrorType = "DATA_PLANE_FAILED"
+)
+
 type GetJobResourcesResponse struct {
 	CpuUsed    float32
 	MemoryUsed float32
@@ -7,17 +14,32 @@ type GetJobResourcesResponse struct {
 	MemoryMax  float32
 	IsError    bool
 	Message    string
+	ErrorType  GetJobResourcesErrorType
 }
 
 func GetJobResourcesResponseSuccess(
-	cpu_used float32, memory_used float32, cpu_max float32, memory_max float32,
+	cpuUsed float32,
+	memoryUsed float32,
+	cpuMax float32,
+	memoryMax float32,
 ) GetJobResourcesResponse {
 	return GetJobResourcesResponse{
-		CpuUsed: cpu_used, MemoryUsed: memory_used, CpuMax: cpu_max, MemoryMax: memory_max,
-		IsError: false, Message: "",
+		CpuUsed:    cpuUsed,
+		MemoryUsed: memoryUsed,
+		CpuMax:     cpuMax,
+		MemoryMax:  memoryMax,
+		IsError:    false,
+		Message:    "",
 	}
 }
 
-func GetJobResourcesResponseError(message string) GetJobResourcesResponse {
-	return GetJobResourcesResponse{IsError: true, Message: message}
+func GetJobResourcesResponseError(
+	message string,
+	errorType GetJobResourcesErrorType,
+) GetJobResourcesResponse {
+	return GetJobResourcesResponse{
+		IsError:   true,
+		Message:   message,
+		ErrorType: errorType,
+	}
 }

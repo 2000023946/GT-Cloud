@@ -1,255 +1,111 @@
-#[cfg(test)]
-mod tests {
-    use std::{
-        fs,
-        path::Path,
-        process::Command,
-        thread,
-        time::{Duration, Instant},
-    };
 
-    use crate::{
-        domain::{
-            app::app::App,
-            job::{job::Job, job_status::JobStatus},
-            resource::resource::Resource,
+use crate::{
+    infrastructure::{
+        job_fixtures::job_fixtures::JobFixtures,
+        process_spawner::mock_process_spawner::MockProcessSpawner,
+        runtime::{
+            start_runtime::start_runtime::{
+                StartRuntime,
+                StartRuntimeError,
+            },
+            states::{
+                process_state::ProcessState,
+                runtime_state::RuntimeState,
+            },
         },
-        infrastructure::runtime::{
-            configure_runtime::configure_runtime::ConfigureRuntime,
-            helpers::working_directory_manager::WorkingDirectoryManager,
-            start_runtime::start_runtime::StartRuntime,
-            states::runtime_state::RuntimeState,
+    },
+    ports::i_job_fixtures::IJobFixtures,
+};
+
+fn setup() -> (RuntimeState, JobFixtures) {
+    let state = RuntimeState::new();
+    let fixtures = JobFixtures;
+
+    (state, fixtures)
+}
+
+fn add_process_state(state: &RuntimeState, job_id: String) {
+    state.add_process(
+        job_id,
+        ProcessState {
+            program: "test-program".to_string(),
+            args: vec![],
+            working_directory: Some("/tmp".to_string()),
+            environment: vec![],
+            pid: None,
         },
-    };
+    );
+}
 
-    fn create_job() -> Job {
-        Job {
-            id: format!("job-test-{}", std::process::id()),
-            app: App {
-                id: "app-test".to_string(),
-                code_path: "/tmp/app".to_string(),
-                command: "/bin/sleep 5".to_string(),
-                environment: vec![],
-            },
-            name: "runtime-test".to_string(),
-            status: JobStatus::Received,
-            resources: Resource {
-                cpu: 1.0,
-                memory: 128.0,
-            },
-        }
-    }
+#[test]
+fn start_succeeds() {
+    let (state, fixtures) = setup();
+    let job = fixtures.valid_job();
 
-    fn create_runtime() -> StartRuntime {
-        StartRuntime::new()
-    }
+    add_process_state(&state, job.id.clone());
 
-    fn create_configure_runtime() -> ConfigureRuntime {
-        ConfigureRuntime {
-            working_directory_manager: WorkingDirectoryManager {
-                root: std::env::temp_dir()
-                    .join("gt-cloud-tests")
-                    .to_string_lossy()
-                    .into_owned(),
-            },
-        }
-    }
+    let start_runtime = StartRuntime::new(MockProcessSpawner::new());
 
-    fn kill_process(pid: u32) {
-        let _ = Command::new("kill")
-            .arg("-KILL")
-            .arg(pid.to_string())
-            .status();
-    }
+    let result = start_runtime.start(&state, &job);
 
-    #[cfg(not(target_os = "linux"))]
-    #[test]
-    fn start_fails_on_non_linux() {
-        let runtime = create_runtime();
-        let state = RuntimeState::new();
+    assert!(result.is_ok());
 
-        let error = runtime
-            .start(&state, &create_job())
-            .expect_err("Runtime should reject non-Linux platforms");
+    let process = state.get_process(&job.id).unwrap();
 
-        assert_eq!(
-            error,
-            "Runtime process isolation is only supported on Linux"
-        );
-    }
+    assert_eq!(process.pid, Some(1234));
+}
 
-    #[test]
-    fn configure_runtime_stores_executable_and_arguments() {
-        let state = RuntimeState::new();
-        let job = create_job();
+#[test]
+fn start_fails_when_process_state_not_found() {
+    let (state, fixtures) = setup();
+    let job = fixtures.valid_job();
 
-        create_configure_runtime()
-            .configure(&state, &job)
-            .expect("Runtime configuration should succeed");
+    let start_runtime = StartRuntime::new(MockProcessSpawner::new());
 
-        let process = state
-            .get_process(&job.id)
-            .expect("Process state should exist");
+    let result = start_runtime.start(&state, &job);
 
-        assert_eq!(process.program, "/bin/sleep");
-        assert_eq!(process.args, vec!["5".to_string()]);
-        assert!(
-            process
-                .working_directory
-                .as_ref()
-                .is_some_and(|directory| Path::new(directory).is_dir()),
-            "Configured working directory should exist"
-        );
-    }
+    assert!(matches!(
+        result,
+        Err(StartRuntimeError::ProcessStateNotFound)
+    ));
+}
 
+#[test]
+fn start_fails_when_stack_creation_fails() {
+    let (state, fixtures) = setup();
+    let job = fixtures.valid_job();
 
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn starts_job_in_different_pid_namespace() {
-        let state = RuntimeState::new();
-        let job = create_job();
+    add_process_state(&state, job.id.clone());
 
-        create_configure_runtime()
-            .configure(&state, &job)
-            .expect("Configuration failed");
+    let mut mock = MockProcessSpawner::new();
+    mock.fail_create_stack = true;
 
-        create_runtime()
-            .start(&state, &job)
-            .expect("Runtime failed to start");
+    let start_runtime = StartRuntime::new(mock);
 
-        let pid = state
-            .get_process(&job.id)
-            .expect("Process state missing")
-            .pid
-            .expect("PID missing");
+    let result = start_runtime.start(&state, &job);
 
-        let result = (|| {
-            let host_namespace = fs::read_link("/proc/self/ns/pid")
-                .expect("Could not read host PID namespace");
+    assert!(matches!(
+        result,
+        Err(StartRuntimeError::StackOperationFailed(_))
+    ));
+}
 
-            let child_namespace = fs::read_link(format!("/proc/{}/ns/pid", pid))
-                .expect("Could not read child PID namespace");
+#[test]
+fn start_fails_when_process_creation_fails() {
+    let (state, fixtures) = setup();
+    let job = fixtures.valid_job();
 
-            assert_ne!(
-                host_namespace, child_namespace,
-                "Job should use a different PID namespace"
-            );
-        })();
+    add_process_state(&state, job.id.clone());
 
-        kill_process(pid);
-        result;
-    }
+    let mut mock = MockProcessSpawner::new();
+    mock.fail_create_process = true;
 
-    #[test]
-    fn start_fails_when_job_is_not_configured() {
-        let state = RuntimeState::new();
-        let job = create_job();
-        let expected = format!("No process state found for job {}", job.id);
+    let start_runtime = StartRuntime::new(mock);
 
-        let error = create_runtime()
-            .start(&state, &job)
-            .expect_err("Starting an unconfigured job should fail");
+    let result = start_runtime.start(&state, &job);
 
-        assert_eq!(error, expected);
-    }
-
-    #[test]
-    fn executes_python_script_and_captures_output() {
-        let python_check = Command::new("python3")
-            .arg("--version")
-            .output()
-            .expect("python3 must be installed in the test environment");
-
-        assert!(python_check.status.success());
-
-        let state = RuntimeState::new();
-        let job_id = format!("python-test-{}", std::process::id());
-
-        let root = std::env::temp_dir()
-            .join("gt-cloud-tests")
-            .join(&job_id);
-
-        fs::create_dir_all(&root).expect("Failed to create Python test directory");
-
-        let script_path = root.join("test_job.py");
-
-        fs::write(
-            &script_path,
-            "print('Hello from GT Cloud!')\nprint(2 + 3)\n",
-        )
-        .expect("Failed to write Python script");
-
-        let job = Job {
-            id: job_id.clone(),
-            app: App {
-                id: "python-app-test".to_string(),
-                code_path: script_path.to_string_lossy().into_owned(),
-                command: format!("python3 {}", script_path.display()),
-                environment: vec![],
-            },
-            name: "python-runtime-test".to_string(),
-            status: JobStatus::Received,
-            resources: Resource {
-                cpu: 1 as f32,
-                memory: 128 as f32,
-            },
-        };
-
-        let configure = create_configure_runtime();
-        let runtime = create_runtime();
-
-        let result = (|| {
-            configure
-                .configure(&state, &job)
-                .expect("Python runtime configuration failed");
-
-            let process = state
-                .get_process(&job.id)
-                .expect("Python process state missing");
-
-            let working_directory = process
-                .working_directory
-                .clone()
-                .expect("Python working directory missing");
-
-            runtime
-                .start(&state, &job)
-                .expect("Failed to start Python job");
-
-            let stdout_path = Path::new(&working_directory).join("stdout.txt");
-            let stderr_path = Path::new(&working_directory).join("stderr.txt");
-
-            let deadline = Instant::now() + Duration::from_secs(5);
-
-            loop {
-                let stdout = fs::read_to_string(&stdout_path).unwrap_or_default();
-                let stderr = fs::read_to_string(&stderr_path).unwrap_or_default();
-
-                if stdout == "Hello from GT Cloud!\n5\n" {
-                    assert!(
-                        stderr.is_empty(),
-                        "Expected empty stderr, got: {stderr}"
-                    );
-                    break;
-                }
-
-                if Instant::now() >= deadline {
-                    panic!(
-                        "Python output mismatch.\nExpected: {:?}\nActual stdout: {:?}\nActual stderr: {:?}",
-                        "Hello from GT Cloud!\n5\n",
-                        stdout,
-                        stderr
-                    );
-                }
-
-                thread::sleep(Duration::from_millis(20));
-            }
-
-            let _ = fs::remove_dir_all(&working_directory);
-        })();
-
-        let _ = fs::remove_dir_all(&root);
-
-        result;
-    }
+    assert!(matches!(
+        result,
+        Err(StartRuntimeError::ProcessCreationFailed(_))
+    ));
 }

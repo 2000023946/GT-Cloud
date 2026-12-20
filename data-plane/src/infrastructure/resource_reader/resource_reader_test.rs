@@ -1,155 +1,162 @@
-#[cfg(test)]
-mod resource_reader_test {
-    use std::sync::Mutex;
 
-    use crate::{
-        infrastructure::resource_reader::resource_reader::ResourceReader, ports::{i_file_reader::IFileReader, i_resource_reader::IResourceReader},
+use crate::{
+    infrastructure::{
+        file_system::mock_file_system::MockFileSystem,
+        resource_reader::resource_reader::ResourceReader,
+    },
+    ports::{
+        i_resource_reader::{IResourceReader, ResourceReaderError},
+        i_file_system::FileSystemError,
+    },
+};
+
+#[test]
+fn read_cpu_succeeds() {
+    let file_system = MockFileSystem {
+        read_contents: b"usage_usec 250000\nuser_usec 100000\n".to_vec(),
+        ..Default::default()
     };
 
-    struct MockFileReader {
-        result: Result<String, String>,
-        requested_files: Mutex<Vec<String>>,
-    }
+    let reader = ResourceReader::new(file_system);
 
-    impl MockFileReader {
-        fn new(result: Result<String, String>) -> Self {
-            Self {
-                result,
-                requested_files: Mutex::new(Vec::new()),
-            }
-        }
-    }
+    let result = reader.read_cpu("/sys/fs/cgroup/job-1".to_string());
 
-    impl IFileReader for MockFileReader {
-        fn read(&self, file: String) -> Result<String, String> {
-            self.requested_files.lock().unwrap().push(file);
-            self.result.clone()
-        }
-    }
+    assert_eq!(result.unwrap(), 250000.0);
+}
 
-    #[test]
-    fn test_read_cpu_success() {
-        let file_reader = MockFileReader::new(Ok(
-            "usage_usec 150000\nuser_usec 100000\nsystem_usec 50000\n".to_string()
-        ));
+#[test]
+fn read_cpu_fails_when_usage_usec_is_missing() {
+    let file_system = MockFileSystem {
+        read_contents: b"user_usec 100000\nsystem_usec 50000\n".to_vec(),
+        ..Default::default()
+    };
 
-        let resource_reader = ResourceReader::new(file_reader);
+    let reader = ResourceReader::new(file_system);
 
-        let result = resource_reader.read_cpu(
-            "/sys/fs/cgroup/gt-cloud/test-job-1".to_string()
-        );
+    let result = reader.read_cpu("/sys/fs/cgroup/job-1".to_string());
 
-        assert_eq!(result.unwrap(), 150000.0);
-    }
+    assert!(matches!(
+        result,
+        Err(ResourceReaderError::InvalidResourceValue)
+    ));
+}
 
-    #[test]
-    fn test_read_cpu_file_read_failure() {
-        let file_reader = MockFileReader::new(
-            Err("Failed to read cpu.stat".to_string())
-        );
+#[test]
+fn read_cpu_fails_when_usage_usec_is_invalid() {
+    let file_system = MockFileSystem {
+        read_contents: b"usage_usec invalid\n".to_vec(),
+        ..Default::default()
+    };
 
-        let resource_reader = ResourceReader::new(file_reader);
+    let reader = ResourceReader::new(file_system);
 
-        let result = resource_reader.read_cpu(
-            "/sys/fs/cgroup/gt-cloud/test-job-1".to_string()
-        );
+    let result = reader.read_cpu("/sys/fs/cgroup/job-1".to_string());
 
-        assert_eq!(result.unwrap_err(), "Failed to read cpu.stat");
-    }
+    assert!(matches!(
+        result,
+        Err(ResourceReaderError::InvalidResourceValue)
+    ));
+}
 
-    #[test]
-    fn test_read_cpu_missing_usage_usec() {
-        let file_reader = MockFileReader::new(Ok(
-            "user_usec 100000\nsystem_usec 50000\n".to_string()
-        ));
+#[test]
+fn read_memory_succeeds() {
+    let file_system = MockFileSystem {
+        read_contents: b"1048576\n".to_vec(),
+        ..Default::default()
+    };
 
-        let resource_reader = ResourceReader::new(file_reader);
+    let reader = ResourceReader::new(file_system);
 
-        let result = resource_reader.read_cpu(
-            "/sys/fs/cgroup/gt-cloud/test-job-1".to_string()
-        );
+    let result = reader.read_memory("/sys/fs/cgroup/job-1".to_string());
 
-        assert_eq!(
-            result.unwrap_err(),
-            "Could not find or parse usage_usec in cpu.stat"
-        );
-    }
+    assert_eq!(result.unwrap(), 1048576.0);
+}
 
-    #[test]
-    fn test_read_cpu_invalid_usage_usec() {
-        let file_reader = MockFileReader::new(Ok(
-            "usage_usec invalid\n".to_string()
-        ));
+#[test]
+fn read_memory_fails_when_value_is_invalid() {
+    let file_system = MockFileSystem {
+        read_contents: b"not-a-number\n".to_vec(),
+        ..Default::default()
+    };
 
-        let resource_reader = ResourceReader::new(file_reader);
+    let reader = ResourceReader::new(file_system);
 
-        let result = resource_reader.read_cpu(
-            "/sys/fs/cgroup/gt-cloud/test-job-1".to_string()
-        );
+    let result = reader.read_memory("/sys/fs/cgroup/job-1".to_string());
 
-        assert_eq!(
-            result.unwrap_err(),
-            "Could not find or parse usage_usec in cpu.stat"
-        );
-    }
+    assert!(matches!(
+        result,
+        Err(ResourceReaderError::InvalidResourceValue)
+    ));
+}
 
-    #[test]
-    fn test_read_memory_success() {
-        let file_reader = MockFileReader::new(Ok(
-            "1048576\n".to_string()
-        ));
+#[test]
+fn read_cpu_fails_when_filesystem_read_fails() {
+    let file_system = MockFileSystem {
+        fail_read_file: true,
+        ..Default::default()
+    };
 
-        let resource_reader = ResourceReader::new(file_reader);
+    let reader = ResourceReader::new(file_system);
 
-        let result = resource_reader.read_memory(
-            "/sys/fs/cgroup/gt-cloud/test-job-1".to_string()
-        );
+    let result = reader.read_cpu("/sys/fs/cgroup/job-1".to_string());
 
-        assert_eq!(result.unwrap(), 1048576.0);
-    }
+    assert!(matches!(
+        result,
+        Err(ResourceReaderError::FileReadFailed(
+            FileSystemError::Other(_)
+        ))
+    ));
+}
 
-    #[test]
-    fn test_read_memory_file_read_failure() {
-        let file_reader = MockFileReader::new(
-            Err("Failed to read memory.current".to_string())
-        );
+#[test]
+fn read_memory_fails_when_filesystem_read_fails() {
+    let file_system = MockFileSystem {
+        fail_read_file: true,
+        ..Default::default()
+    };
 
-        let resource_reader = ResourceReader::new(file_reader);
+    let reader = ResourceReader::new(file_system);
 
-        let result = resource_reader.read_memory(
-            "/sys/fs/cgroup/gt-cloud/test-job-1".to_string()
-        );
+    let result = reader.read_memory("/sys/fs/cgroup/job-1".to_string());
 
-        assert_eq!(result.unwrap_err(), "Failed to read memory.current");
-    }
+    assert!(matches!(
+        result,
+        Err(ResourceReaderError::FileReadFailed(
+            FileSystemError::Other(_)
+        ))
+    ));
+}
 
-    #[test]
-    fn test_read_memory_invalid_content() {
-        let file_reader = MockFileReader::new(Ok(
-            "invalid".to_string()
-        ));
+#[test]
+fn read_cpu_fails_when_contents_are_invalid_utf8() {
+    let file_system = MockFileSystem {
+        read_contents: vec![0xFF, 0xFE],
+        ..Default::default()
+    };
 
-        let resource_reader = ResourceReader::new(file_reader);
+    let reader = ResourceReader::new(file_system);
 
-        let result = resource_reader.read_memory(
-            "/sys/fs/cgroup/gt-cloud/test-job-1".to_string()
-        );
+    let result = reader.read_cpu("/sys/fs/cgroup/job-1".to_string());
 
-        assert!(result.is_err());
-    }
+    assert!(matches!(
+        result,
+        Err(ResourceReaderError::InvalidUtf8)
+    ));
+}
 
-    #[test]
-    fn test_read_memory_trims_whitespace() {
-        let file_reader = MockFileReader::new(Ok(
-            "  2048\n".to_string()
-        ));
+#[test]
+fn read_memory_fails_when_contents_are_invalid_utf8() {
+    let file_system = MockFileSystem {
+        read_contents: vec![0xFF, 0xFE],
+        ..Default::default()
+    };
 
-        let resource_reader = ResourceReader::new(file_reader);
+    let reader = ResourceReader::new(file_system);
 
-        let result = resource_reader.read_memory(
-            "/sys/fs/cgroup/gt-cloud/test-job-1".to_string()
-        );
+    let result = reader.read_memory("/sys/fs/cgroup/job-1".to_string());
 
-        assert_eq!(result.unwrap(), 2048.0);
-    }
+    assert!(matches!(
+        result,
+        Err(ResourceReaderError::InvalidUtf8)
+    ));
 }

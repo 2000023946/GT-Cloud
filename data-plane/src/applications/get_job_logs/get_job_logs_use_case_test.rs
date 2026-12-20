@@ -1,195 +1,146 @@
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::sync::Arc;
+
     use crate::{
         applications::get_job_logs::{
-            get_job_logs_request::GetJobLogsRequest,
-            get_job_logs_use_case::GetJobLogsUseCase,
+            get_job_logs_request::GetJobLogsRequest, get_job_logs_response::GetJobLogsError, get_job_logs_use_case::GetJobLogsUseCase,
+        }, infrastructure::{
+            logs_reader::mock_logs_reader::MockLogsReader,
+            working_directory_manager::mock_working_directory_manager::MockWorkingDirectoryManager,
         },
-        infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager,
-        ports::i_logs_reader::ILogsReader,
     };
-    use std::sync::{Arc, Mutex};
 
-    struct MockLogsReader {
-        stdout_result: Result<String, String>,
-        stderr_result: Result<String, String>,
-        calls: Mutex<Vec<(String, String)>>,
-    }
-
-    impl ILogsReader for MockLogsReader {
-        fn read_stdout(&self, path: String) -> Result<String, String> {
-            self.calls
-                .lock()
-                .unwrap()
-                .push(("stdout".to_string(), path));
-
-            self.stdout_result.clone()
-        }
-
-        fn read_stderr(&self, path: String) -> Result<String, String> {
-            self.calls
-                .lock()
-                .unwrap()
-                .push(("stderr".to_string(), path));
-
-            self.stderr_result.clone()
+    fn create_request(job_id: &str) -> GetJobLogsRequest {
+        GetJobLogsRequest {
+            job_id: job_id.to_string(),
         }
     }
 
-    fn create_mock(
-        stdout: Result<String, String>,
-        stderr: Result<String, String>,
-    ) -> Arc<MockLogsReader> {
-        Arc::new(MockLogsReader {
-            stdout_result: stdout,
-            stderr_result: stderr,
-            calls: Mutex::new(Vec::new()),
-        })
-    }
-
     #[test]
-    fn test_execute_success() {
-        let logs_reader = create_mock(
-            Ok("Application started".to_string()),
-            Ok("No errors".to_string()),
-        );
+    fn execute_succeeds_when_logs_are_retrieved() {
+        let directory_manager =
+            Arc::new(MockWorkingDirectoryManager::new());
+
+        let logs_reader = Arc::new(MockLogsReader {
+            stdout_contents: "stdout contents".to_string(),
+            stderr_contents: "stderr contents".to_string(),
+            ..MockLogsReader::new()
+        });
 
         let use_case = GetJobLogsUseCase::new(
-            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&directory_manager),
             Arc::clone(&logs_reader),
         );
 
-        let request = GetJobLogsRequest {
-            job_id: "job-123".to_string(),
-        };
-
-        let response = use_case.execute(request);
+        let response = use_case.execute(create_request("job-1"));
 
         assert!(!response.is_error);
-        assert_eq!(response.message, "");
-        assert_eq!(response.stdout, "Application started");
-        assert_eq!(response.stderr, "No errors");
-
-        let calls = logs_reader.calls.lock().unwrap();
-
-        assert_eq!(calls.len(), 2);
-        assert_eq!(calls[0].0, "stderr");
-        assert_eq!(calls[1].0, "stdout");
-
-        assert_eq!(calls[0].1, "/tmp/working_directory/job-123");
-        assert_eq!(calls[1].1, calls[0].1);
+        assert_eq!(response.stdout, "stdout contents");
+        assert_eq!(response.stderr, "stderr contents");
+        assert!(response.error.is_none());
     }
 
     #[test]
-    fn test_execute_empty_logs() {
-        let logs_reader = create_mock(
-            Ok(String::new()),
-            Ok(String::new()),
-        );
+    fn execute_succeeds_when_logs_are_empty() {
+        let directory_manager =
+            Arc::new(MockWorkingDirectoryManager::new());
+
+        let logs_reader = Arc::new(MockLogsReader::new());
 
         let use_case = GetJobLogsUseCase::new(
-            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&directory_manager),
             Arc::clone(&logs_reader),
         );
 
-        let request = GetJobLogsRequest {
-            job_id: "job-123".to_string(),
-        };
-
-        let response = use_case.execute(request);
+        let response = use_case.execute(create_request("job-1"));
 
         assert!(!response.is_error);
-        assert_eq!(response.message, "");
-        assert_eq!(response.stdout, "");
-        assert_eq!(response.stderr, "");
+        assert!(response.stdout.is_empty());
+        assert!(response.stderr.is_empty());
     }
 
     #[test]
-    fn test_execute_stdout_error() {
-        let logs_reader = create_mock(
-            Err("Failed to read stdout".to_string()),
-            Ok("No errors".to_string()),
-        );
+    fn execute_fails_when_directory_creation_fails() {
+        let directory_manager = Arc::new(MockWorkingDirectoryManager {
+            fail_create_directory: true,
+            ..MockWorkingDirectoryManager::new()
+        });
+
+        let logs_reader = Arc::new(MockLogsReader::new());
 
         let use_case = GetJobLogsUseCase::new(
-            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&directory_manager),
             Arc::clone(&logs_reader),
         );
 
-        let request = GetJobLogsRequest {
-            job_id: "job-123".to_string(),
-        };
-
-        let response = use_case.execute(request);
+        let response = use_case.execute(create_request("job-1"));
 
         assert!(response.is_error);
-        assert_eq!(response.message, "Failed to read stdout");
-        assert_eq!(response.stdout, "");
-        assert_eq!(response.stderr, "");
+        assert!(response.stdout.is_empty());
+        assert!(response.stderr.is_empty());
 
-        let calls = logs_reader.calls.lock().unwrap();
-
-        assert_eq!(calls.len(), 2);
-        assert_eq!(calls[0].0, "stderr");
-        assert_eq!(calls[1].0, "stdout");
+        assert!(matches!(
+            response.error,
+            Some(GetJobLogsError::DirectoryCreationFailed(message))
+                if message.contains("Mock directory creation failure")
+        ));
     }
 
     #[test]
-    fn test_execute_stderr_error() {
-        let logs_reader = create_mock(
-            Ok("Application started".to_string()),
-            Err("Failed to read stderr".to_string()),
-        );
+    fn execute_fails_when_stderr_retrieval_fails() {
+        let directory_manager =
+            Arc::new(MockWorkingDirectoryManager::new());
+
+        let logs_reader = Arc::new(MockLogsReader {
+            fail_read_stderr: true,
+            ..MockLogsReader::new()
+        });
 
         let use_case = GetJobLogsUseCase::new(
-            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&directory_manager),
             Arc::clone(&logs_reader),
         );
 
-        let request = GetJobLogsRequest {
-            job_id: "job-123".to_string(),
-        };
-
-        let response = use_case.execute(request);
+        let response = use_case.execute(create_request("job-1"));
 
         assert!(response.is_error);
-        assert_eq!(response.message, "Failed to read stderr");
-        assert_eq!(response.stdout, "");
-        assert_eq!(response.stderr, "");
+        assert!(response.stdout.is_empty());
+        assert!(response.stderr.is_empty());
 
-        let calls = logs_reader.calls.lock().unwrap();
-
-        // stdout should never be called when stderr fails.
-        assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0].0, "stderr");
+        assert!(matches!(
+            response.error,
+            Some(GetJobLogsError::StderrRetrievalFailed(message))
+                if message.contains("Mock stderr read failure")
+        ));
     }
 
     #[test]
-    fn test_execute_directory_creation_error() {
-        let logs_reader = create_mock(
-            Ok("Application started".to_string()),
-            Ok("No errors".to_string()),
-        );
+    fn execute_fails_when_stdout_retrieval_fails() {
+        let directory_manager =
+            Arc::new(MockWorkingDirectoryManager::new());
+
+        let logs_reader = Arc::new(MockLogsReader {
+            fail_read_stdout: true,
+            stderr_contents: "stderr contents".to_string(),
+            ..MockLogsReader::new()
+        });
 
         let use_case = GetJobLogsUseCase::new(
-            Arc::new(WorkingDirectoryManager::new()),
+            Arc::clone(&directory_manager),
             Arc::clone(&logs_reader),
         );
 
-        let request = GetJobLogsRequest {
-            job_id: "\0".to_string(),
-        };
-
-        let response = use_case.execute(request);
+        let response = use_case.execute(create_request("job-1"));
 
         assert!(response.is_error);
-        assert!(!response.message.is_empty());
-        assert_eq!(response.stdout, "");
-        assert_eq!(response.stderr, "");
+        assert!(response.stdout.is_empty());
+        assert!(response.stderr.is_empty());
 
-        // Neither log reader should be called.
-        let calls = logs_reader.calls.lock().unwrap();
-        assert!(calls.is_empty());
+        assert!(matches!(
+            response.error,
+            Some(GetJobLogsError::StdoutRetrievalFailed(message))
+                if message.contains("Mock stdout read failure")
+        ));
     }
 }

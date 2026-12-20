@@ -1,19 +1,20 @@
 use std::sync::Arc;
 
-use crate::{applications::{get_job_logs::{ get_job_logs_use_case::GetJobLogsUseCase}, get_job_resources::get_job_resources_use_case::GetJobResourcesUseCase, get_jobs::get_jobs_use_case::GetJobsUseCase, start_job::start_job_use_case::StartJobUseCase, stop_job::stop_job_use_case::StopJobUseCase}, infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager, ports::{i_code_repository::ICodeRepository, i_logs_reader::ILogsReader, i_resource_reader::IResourceReader, resource_manager::ResourceManager, runtime::Runtime}};
+use crate::{applications::{get_job_logs::get_job_logs_use_case::GetJobLogsUseCase, get_job_resources::get_job_resources_use_case::GetJobResourcesUseCase, get_jobs::get_jobs_use_case::GetJobsUseCase, start_job::start_job_use_case::StartJobUseCase, stop_job::stop_job_use_case::StopJobUseCase}, ports::{i_code_repository::ICodeRepository, i_logs_reader::ILogsReader, i_resource_reader::IResourceReader, i_working_directory_manager::IWorkingDirectoryManager, resource_manager::ResourceManager, runtime::Runtime}};
 
 pub struct BootstrapUseCase<
     RM: ResourceManager, 
     R: Runtime, 
     C: ICodeRepository, 
     L: ILogsReader,
-    RR: IResourceReader
+    RR: IResourceReader,
+    W: IWorkingDirectoryManager
 > 
 {
     pub start_job_use_case: StartJobUseCase<RM, R, C>,
-    pub stop_job_use_case: StopJobUseCase<R, RM, C>,
+    pub stop_job_use_case: StopJobUseCase<R, RM, C, W>,
     pub get_jobs_use_case: GetJobsUseCase<R>,
-    pub get_job_logs_use_case: GetJobLogsUseCase<L>,
+    pub get_job_logs_use_case: GetJobLogsUseCase<L, W>,
     pub get_job_resources_use_case: GetJobResourcesUseCase<RR>
 }
 
@@ -22,14 +23,15 @@ impl<
     R: Runtime, 
     C: ICodeRepository, 
     L: ILogsReader, 
-    RR: IResourceReader
->  BootstrapUseCase<RM, R, C, L, RR> {
+    RR: IResourceReader,
+    W: IWorkingDirectoryManager
+>  BootstrapUseCase<RM, R, C, L, RR, W> {
     pub fn new(
         resource_manager: Arc<RM>, 
         runtime_manager: Arc<R>,
         code_repository: Arc<C>,
         logs_reader: Arc<L>,
-        directory_manager: Arc<WorkingDirectoryManager>,
+        directory_manager: Arc<W>,
         resource_reader: Arc<RR>
     ) -> Self {
         let start_job_use_case = StartJobUseCase::new(

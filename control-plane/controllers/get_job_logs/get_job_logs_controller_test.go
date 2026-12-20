@@ -16,6 +16,8 @@ func TestGetJobLogsController(t *testing.T) {
 		mockApp := &app.MockApp{}
 		expected := get_job_logs.GetJobLogsResponse{
 			IsError: false,
+			Stdout:  "Job started",
+			Stderr:  "",
 		}
 		mockApp.GetJobLogsMock.ReturnValue = expected
 
@@ -72,35 +74,73 @@ func TestGetJobLogsController(t *testing.T) {
 		}
 	})
 
-	t.Run("app returns error response - serializes error payload", func(t *testing.T) {
-		mockApp := &app.MockApp{}
-		expected := get_job_logs.GetJobLogsResponse{
-			IsError: true,
-			Message: "logs not found",
-		}
-		mockApp.GetJobLogsMock.ReturnValue = expected
+	t.Run("validation error - returns 400", func(t *testing.T) {
+		expected := get_job_logs.GetJobLogsResponseError(
+			"Job Id cannot be empty!",
+			get_job_logs.GetJobLogsValidationFailed,
+		)
 
-		mux := http.NewServeMux()
-		mux.HandleFunc("GET /jobs/{id}/logs", func(w http.ResponseWriter, r *http.Request) {
-			GetJobLogsController(mockApp, w, r)
-		})
-
-		req := httptest.NewRequest(http.MethodGet, "/jobs/missing-999/logs", nil)
-		rec := httptest.NewRecorder()
-
-		mux.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
-		}
-
-		var got get_job_logs.GetJobLogsResponse
-		if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
-			t.Fatalf("failed to decode JSON response: %v", err)
-		}
-
-		if !reflect.DeepEqual(got, expected) {
-			t.Errorf("expected response %+v, got %+v", expected, got)
-		}
+		testGetJobLogsErrorResponse(t, expected, http.StatusBadRequest)
 	})
+
+	t.Run("data plane error - returns 500", func(t *testing.T) {
+		expected := get_job_logs.GetJobLogsResponseError(
+			"Job Logs could not be fetched!",
+			get_job_logs.GetJobLogsDataPlaneFailed,
+		)
+
+		testGetJobLogsErrorResponse(t, expected, http.StatusInternalServerError)
+	})
+
+	t.Run("unknown error type - returns 500", func(t *testing.T) {
+		expected := get_job_logs.GetJobLogsResponse{
+			IsError:   true,
+			Message:   "unknown error",
+			ErrorType: get_job_logs.GetJobLogsErrorType("UNKNOWN"),
+		}
+
+		testGetJobLogsErrorResponse(t, expected, http.StatusInternalServerError)
+	})
+}
+
+func testGetJobLogsErrorResponse(
+	t *testing.T,
+	expected get_job_logs.GetJobLogsResponse,
+	expectedStatus int,
+) {
+	t.Helper()
+
+	mockApp := &app.MockApp{}
+	mockApp.GetJobLogsMock.ReturnValue = expected
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /jobs/{id}/logs", func(w http.ResponseWriter, r *http.Request) {
+		GetJobLogsController(mockApp, w, r)
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/jobs/job-123/logs", nil)
+	rec := httptest.NewRecorder()
+
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != expectedStatus {
+		t.Fatalf("expected status %d, got %d", expectedStatus, rec.Code)
+	}
+
+	if !mockApp.GetJobLogsMock.Called || mockApp.GetJobLogsMock.CallCount != 1 {
+		t.Fatalf("expected GetJobLogs called once, got count=%d", mockApp.GetJobLogsMock.CallCount)
+	}
+
+	if contentType := rec.Header().Get("Content-Type"); contentType != "application/json" {
+		t.Errorf("expected Content-Type application/json, got %q", contentType)
+	}
+
+	var got get_job_logs.GetJobLogsResponse
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("failed to decode JSON response: %v", err)
+	}
+
+	if !reflect.DeepEqual(got, expected) {
+		t.Errorf("expected response %+v, got %+v", expected, got)
+	}
 }

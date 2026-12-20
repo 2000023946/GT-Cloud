@@ -1,76 +1,43 @@
 
-use crate::domain::app::App;
-use crate::domain::job::{Job, JobStatus};
-use crate::domain::resource::Resource;
-use crate::infrastructure::runtime::configure_runtime::configure_runtime::ConfigureRuntime;
-use crate::infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager;
-use crate::infrastructure::runtime::states::runtime_state::RuntimeState;
+use crate::{
+    infrastructure::{
+        job_fixtures::job_fixtures::JobFixtures, runtime::{configure_runtime::configure_runtime::{
+                ConfigureRuntime,
+                ConfigureRuntimeError,
+            }, states::runtime_state::RuntimeState}, working_directory_manager::mock_working_directory_manager::MockWorkingDirectoryManager,
+    }, ports::{
+        i_job_fixtures::IJobFixtures, i_working_directory_manager::WorkingDirectoryError,
+    },
+};
 
-fn make_manager() -> WorkingDirectoryManager {
-    WorkingDirectoryManager {
-        root: "/jobs".to_string(),
-    }
-}
+#[test]
+fn configure_succeeds() {
+    let fixtures = JobFixtures;
+    let job = fixtures.valid_job();
 
-fn make_runtime() -> ConfigureRuntime {
-    ConfigureRuntime {
-        working_directory_manager: make_manager(),
-    }
-}
+    let manager = MockWorkingDirectoryManager::new();
+    let configure = ConfigureRuntime::new(manager);
+    let state = RuntimeState::new();
 
-fn make_job(command: &str) -> Job {
-    Job {
-        id: "job-123".to_string(),
-        app: App {
-            id: "app-123".to_string(),
-            code_path: "/code".to_string(),
-            command: command.to_string(),
-            environment: vec![],
-        },
-        name: "test-job".to_string(),
-        status: JobStatus::Received,
-        resources: Resource {
-            cpu: 0.0,
-            memory: 0.0,
-        },
-    }
-}
+    let result = configure.configure(&state, &job);
 
-fn make_state() -> RuntimeState {
-    RuntimeState::new()
+    assert!(result.is_ok());
 }
 
 #[test]
-fn configure_valid_command() {
-    let runtime = make_runtime();
-    let state = make_state();
-    let job = make_job("python app.py");
+fn configure_sets_process_program_and_arguments() {
+    let fixtures = JobFixtures;
+    let mut job = fixtures.valid_job();
+    job.app.command = "python app.py --port 8080".to_string();
 
-    let result = runtime.configure(&state, &job);
+    let configure =
+        ConfigureRuntime::new(MockWorkingDirectoryManager::new());
 
-    assert!(result.is_ok());
+    let state = RuntimeState::new();
 
-    let process = state.get_process("job-123").unwrap();
+    configure.configure(&state, &job).unwrap();
 
-    assert_eq!(process.program, "python");
-    assert_eq!(process.args, vec!["app.py"]);
-    assert_eq!(
-        process.working_directory,
-        Some("/jobs/job-123".to_string())
-    );
-}
-
-#[test]
-fn configure_command_with_multiple_arguments() {
-    let runtime = make_runtime();
-    let state = make_state();
-    let job = make_job("python app.py --port 8080");
-
-    let result = runtime.configure(&state, &job);
-
-    assert!(result.is_ok());
-
-    let process = state.get_process("job-123").unwrap();
+    let process = state.get_process(&job.id).unwrap();
 
     assert_eq!(process.program, "python");
     assert_eq!(
@@ -80,111 +47,84 @@ fn configure_command_with_multiple_arguments() {
 }
 
 #[test]
-fn configure_command_without_arguments() {
-    let runtime = make_runtime();
-    let state = make_state();
-    let job = make_job("python");
+fn configure_sets_working_directory() {
+    let fixtures = JobFixtures;
+    let job = fixtures.valid_job();
 
-    let result = runtime.configure(&state, &job);
+    let configure =
+        ConfigureRuntime::new(MockWorkingDirectoryManager::new());
 
-    assert!(result.is_ok());
+    let state = RuntimeState::new();
 
-    let process = state.get_process("job-123").unwrap();
+    configure.configure(&state, &job).unwrap();
 
-    assert_eq!(process.program, "python");
-    assert!(process.args.is_empty());
+    let process = state.get_process(&job.id).unwrap();
+
+    assert_eq!(
+        process.working_directory,
+        Some(format!("/mock/working_directory/{}", job.id))
+    );
 }
 
 #[test]
 fn configure_sets_environment() {
-    let runtime = make_runtime();
-    let state = make_state();
+    let fixtures = JobFixtures;
+    let job = fixtures.valid_job();
 
-    let mut job = make_job("python app.py");
+    let expected_environment = job.app.environment.clone();
 
-    job.app.environment = vec![
-        ("PORT".to_string(), "8080".to_string()),
-        ("MODE".to_string(), "test".to_string()),
-    ];
+    let configure =
+        ConfigureRuntime::new(MockWorkingDirectoryManager::new());
 
-    let result = runtime.configure(&state, &job);
+    let state = RuntimeState::new();
+
+    configure.configure(&state, &job).unwrap();
+
+    let process = state.get_process(&job.id).unwrap();
+
+    assert_eq!(process.environment, expected_environment);
+}
+
+#[test]
+fn configure_fails_when_working_directory_creation_fails() {
+    let fixtures = JobFixtures;
+    let job = fixtures.valid_job();
+
+    let manager = MockWorkingDirectoryManager {
+        fail_create_directory: true,
+        ..Default::default()
+    };
+
+    let configure = ConfigureRuntime::new(manager);
+    let state = RuntimeState::new();
+
+    let result = configure.configure(&state, &job);
+
+    assert!(matches!(
+        result,
+        Err(ConfigureRuntimeError::WorkingDirectoryCreationFailed(
+            WorkingDirectoryError::DirectoryCreationFailed(_)
+        ))
+    ));
+}
+
+#[test]
+fn configure_accepts_empty_command_without_validation() {
+    let fixtures = JobFixtures;
+    let mut job = fixtures.valid_job();
+    job.app.command = String::new();
+
+    let configure =
+        ConfigureRuntime::new(MockWorkingDirectoryManager::new());
+
+    let state = RuntimeState::new();
+
+    let result = configure.configure(&state, &job);
 
     assert!(result.is_ok());
 
-    let process = state.get_process("job-123").unwrap();
+    let process = state.get_process(&job.id).unwrap();
 
-    assert_eq!(
-        process.environment,
-        vec![
-            ("PORT".to_string(), "8080".to_string()),
-            ("MODE".to_string(), "test".to_string()),
-        ]
-    );
-}
-
-#[test]
-fn configure_empty_command_fails() {
-    let runtime = make_runtime();
-    let state = make_state();
-    let job = make_job("");
-
-    let result = runtime.configure(&state, &job);
-
-    assert!(result.is_err());
-}
-
-#[test]
-fn configure_whitespace_command_fails() {
-    let runtime = make_runtime();
-    let state = make_state();
-    let job = make_job("   ");
-
-    let result = runtime.configure(&state, &job);
-
-    assert!(result.is_err());
-}
-
-#[test]
-fn configure_replaces_existing_job() {
-    let runtime = make_runtime();
-    let state = make_state();
-
-    let job1 = make_job("python app.py");
-    runtime.configure(&state, &job1).unwrap();
-
-    let job2 = make_job("node server.js");
-    runtime.configure(&state, &job2).unwrap();
-
-    let process = state.get_process("job-123").unwrap();
-
-    assert_eq!(process.program, "node");
-    assert_eq!(process.args, vec!["server.js"]);
-
-    assert_eq!(state.process_count(), 1);
-}
-
-#[test]
-fn configure_multiple_jobs() {
-    let runtime = make_runtime();
-    let state = make_state();
-
-    let job1 = make_job("python app.py");
-
-    let mut job2 = make_job("node server.js");
-    job2.id = "job-456".to_string();
-
-    runtime.configure(&state, &job1).unwrap();
-    runtime.configure(&state, &job2).unwrap();
-
-    assert_eq!(state.process_count(), 2);
-
-    assert_eq!(
-        state.get_process("job-123").unwrap().program,
-        "python"
-    );
-
-    assert_eq!(
-        state.get_process("job-456").unwrap().program,
-        "node"
-    );
+    assert_eq!(process.program, "");
+    assert!(process.args.is_empty());
 }

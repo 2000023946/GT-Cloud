@@ -7,8 +7,9 @@ import (
 
 func TestStartJobResponseError(t *testing.T) {
 	expectedErr := errors.New("failed to start job")
+	expectedErrorType := StartJobDataPlaneFailed
 
-	response := StartJobResponseError(expectedErr)
+	response := StartJobResponseError(expectedErr, expectedErrorType)
 
 	if !response.IsError {
 		t.Error("expected IsError to be true")
@@ -16,6 +17,10 @@ func TestStartJobResponseError(t *testing.T) {
 
 	if response.Message != expectedErr.Error() {
 		t.Errorf("expected message %q, got %q", expectedErr.Error(), response.Message)
+	}
+
+	if response.ErrorType != expectedErrorType {
+		t.Errorf("expected error type %q, got %q", expectedErrorType, response.ErrorType)
 	}
 }
 
@@ -30,5 +35,9 @@ func TestStartJobResponseSuccess(t *testing.T) {
 
 	if response.Message != expectedMessage {
 		t.Errorf("expected message %q, got %q", expectedMessage, response.Message)
+	}
+
+	if response.ErrorType != "" {
+		t.Errorf("expected empty error type for successful response, got %q", response.ErrorType)
 	}
 }

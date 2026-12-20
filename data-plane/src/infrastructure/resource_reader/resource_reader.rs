@@ -1,21 +1,39 @@
+
 use crate::ports::{
-    i_file_reader::IFileReader,
-    i_resource_reader::IResourceReader,
+    i_file_system::{FileSystemError, IFileSystem},
+    i_resource_reader::{IResourceReader, ResourceReaderError},
 };
 
-pub struct ResourceReader<F: IFileReader> {
-    pub file_reader: F,
+pub struct ResourceReader<F: IFileSystem> {
+    pub file_system: F,
 }
 
-impl<F: IFileReader> ResourceReader<F> {
-    pub fn new(file_reader: F) -> Self {
-        Self { file_reader }
+impl<F: IFileSystem> ResourceReader<F> {
+    pub fn new(file_system: F) -> Self {
+        Self { file_system }
+    }
+
+    fn read_content(&self, path: String) -> Result<String, ResourceReaderError> {
+        let bytes = self.file_system
+            .read_file(&path)
+            .map_err(Self::map_error)?;
+
+        String::from_utf8(bytes).map_err(|_| ResourceReaderError::InvalidUtf8)
+    }
+
+    fn map_error(error: FileSystemError) -> ResourceReaderError {
+        match error {
+            FileSystemError::FileNotFound => ResourceReaderError::FileNotFound,
+            FileSystemError::PermissionDenied => ResourceReaderError::PermissionDenied,
+            FileSystemError::InvalidPath => ResourceReaderError::InvalidPath,
+            error => ResourceReaderError::FileReadFailed(error),
+        }
     }
 }
 
-impl<F: IFileReader> IResourceReader for ResourceReader<F> {
-    fn read_cpu(&self, path: String) -> Result<f64, String> {
-        let content = self.file_reader.read(format!("{}/cpu.stat", path))?;
+impl<F: IFileSystem> IResourceReader for ResourceReader<F> {
+    fn read_cpu(&self, path: String) -> Result<f64, ResourceReaderError> {
+        let content = self.read_content(format!("{}/cpu.stat", path))?;
 
         content
             .lines()
@@ -26,20 +44,23 @@ impl<F: IFileReader> IResourceReader for ResourceReader<F> {
                 let value = parts.next()?;
 
                 if key == "usage_usec" {
-                    value.parse::<f64>().ok()
+                    Some(
+                        value.parse::<f64>()
+                            .map_err(|_| ResourceReaderError::InvalidResourceValue)
+                    )
                 } else {
                     None
                 }
             })
-            .ok_or_else(|| "Could not find or parse usage_usec in cpu.stat".to_string())
+            .unwrap_or(Err(ResourceReaderError::InvalidResourceValue))
     }
 
-    fn read_memory(&self, path: String) -> Result<f64, String> {
-        let content = self.file_reader.read(format!("{}/memory.current", path))?;
+    fn read_memory(&self, path: String) -> Result<f64, ResourceReaderError> {
+        let content = self.read_content(format!("{}/memory.current", path))?;
 
         content
             .trim()
             .parse::<f64>()
-            .map_err(|error| error.to_string())
+            .map_err(|_| ResourceReaderError::InvalidResourceValue)
     }
 }

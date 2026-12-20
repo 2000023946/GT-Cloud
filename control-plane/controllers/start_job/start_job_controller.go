@@ -15,29 +15,9 @@ import (
 const maxMemory = 32 << 20
 
 func StartJob(app app.IApp, w http.ResponseWriter, r *http.Request) {
-	println("\n========== START JOB REQUEST ==========")
-	println("[StartJob] Content-Type:", r.Header.Get("Content-Type"))
-
 	if err := r.ParseMultipartForm(maxMemory); err != nil {
-		println("[StartJob] Failed to parse multipart form:", err.Error())
 		http.Error(w, "request must be multipart/form-data", http.StatusBadRequest)
 		return
-	}
-
-	println("\n[StartJob] Multipart form fields:")
-	for key, values := range r.MultipartForm.Value {
-		for _, value := range values {
-			println("[StartJob]", key, "=", value)
-		}
-	}
-
-	println("\n[StartJob] Uploaded files:")
-	for key, headers := range r.MultipartForm.File {
-		for _, header := range headers {
-			println("[StartJob] Field:", key)
-			println("[StartJob] Filename:", header.Filename)
-			println("[StartJob] Size:", header.Size)
-		}
 	}
 
 	cpu, err := parseIntField(r, "cpu_resource")
@@ -63,25 +43,37 @@ func StartJob(app app.IApp, w http.ResponseWriter, r *http.Request) {
 		req.CodeFile = &file.File{File: headers[0]}
 	}
 
-	println("\n[StartJob] Parsed request:")
-	println("[StartJob] Name:", req.Name)
-	println("[StartJob] StartCommand:", req.StartCommand)
-	println("[StartJob] CPU:", req.CpuResource)
-	println("[StartJob] Memory:", req.MemoryResource)
-	println("[StartJob] CodeFile present:", req.CodeFile != nil)
-
 	response, err := app.StartJob(req)
 	if err != nil {
-		println("[StartJob] Application error:", err.Error())
 		http.Error(w, "failed to start job", http.StatusInternalServerError)
 		return
 	}
 
-	println("[StartJob] Application response received")
-	println("=======================================\n")
-
 	w.Header().Set("Content-Type", "application/json")
+
+	status := http.StatusOK
+	if response.IsError {
+		status = startJobErrorStatus(response.ErrorType)
+	}
+
+	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(response)
+}
+
+func startJobErrorStatus(errorType start_job.StartJobErrorType) int {
+	switch errorType {
+	case start_job.StartJobValidationFailed,
+		start_job.StartJobResourceCreationFailed:
+		return http.StatusBadRequest
+
+	case start_job.StartJobCodeSaveFailed,
+		start_job.StartJobServiceCreationFailed,
+		start_job.StartJobDataPlaneFailed:
+		return http.StatusInternalServerError
+
+	default:
+		return http.StatusInternalServerError
+	}
 }
 
 // parseIntField returns 0 for an empty field and leaves the validation to the use case
@@ -90,9 +82,11 @@ func parseIntField(r *http.Request, key string) (int, error) {
 	if raw == "" {
 		return 0, nil
 	}
+
 	value, err := strconv.Atoi(raw)
 	if err != nil {
 		return 0, errors.New(key + " must be an integer")
 	}
+
 	return value, nil
 }

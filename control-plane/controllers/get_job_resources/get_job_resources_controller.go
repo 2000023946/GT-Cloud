@@ -14,12 +14,31 @@ func GetJobResourcesController(app app.IApp, w http.ResponseWriter, r *http.Requ
 		http.Error(w, "missing job id", http.StatusBadRequest)
 		return
 	}
+
 	req := get_job_resources.GetJobResourcesRequest{
 		JobId: jobID,
 	}
+
 	response := app.GetJobResources(req)
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(response)
 
+	status := http.StatusOK
+	if response.IsError {
+		status = getJobResourcesErrorStatus(response.ErrorType)
+	}
+
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(response)
+}
+
+func getJobResourcesErrorStatus(errorType get_job_resources.GetJobResourcesErrorType) int {
+	switch errorType {
+	case get_job_resources.GetJobResourcesServiceRetrievalFailed,
+		get_job_resources.GetJobResourcesDataPlaneFailed:
+		return http.StatusInternalServerError
+
+	default:
+		return http.StatusInternalServerError
+	}
 }

@@ -2,78 +2,64 @@
 use crate::{
     domain::job::Job,
     infrastructure::runtime::states::runtime_state::RuntimeState,
+    ports::i_process_spawner::{
+        IProcessSpawner,
+        ProcessSpawnerError,
+    },
 };
 
-#[cfg(target_os = "linux")]
-use crate::infrastructure::runtime::start_runtime::helpers::{
-    create_child_process::create_child_process,
-    create_child_stack::create_child_stack,
-    create_process::create_process,
-};
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub enum StartRuntimeError {
+    ProcessStateNotFound,
+    StackOperationFailed(ProcessSpawnerError),
+    StackAccessFailed(String),
+    ProcessCreationFailed(ProcessSpawnerError),
+    ProcessIdUpdateFailed(String),
+}
 
-pub struct StartRuntime;
+pub struct StartRuntime<P: IProcessSpawner> {
+    process_spawner: P,
+}
 
-impl StartRuntime {
-    pub fn new() -> Self {
-        Self
+impl<P: IProcessSpawner> StartRuntime<P> {
+    pub fn new(process_spawner: P) -> Self {
+        Self { process_spawner }
     }
 
     pub fn start(
         &self,
         state: &RuntimeState,
         job: &Job,
-    ) -> Result<(), String> {
-        #[cfg(target_os = "linux")]
-        {
-            let job_id = job.id.clone();
+    ) -> Result<(), StartRuntimeError> {
+        let job_id = job.id.clone();
 
-            let process_state =
-                state.get_process(&job_id).ok_or_else(|| {
-                    format!(
-                        "No process state found for job {}",
-                        job_id
-                    )
-                })?;
+        let process_state = state
+            .get_process(&job_id)
+            .ok_or(StartRuntimeError::ProcessStateNotFound)?;
 
-            let context = create_child_process(process_state);
+        let context = self.process_spawner.create_child_process(process_state);
 
-            // Store the stack in RuntimeState so its memory
-            // remains owned after this method returns.
-            let stack = create_child_stack();
+        let mut stack = self.process_spawner
+            .create_stack()
+            .map_err(StartRuntimeError::StackOperationFailed)?;
 
-            state.add_stack(
-                job_id.clone(),
-                stack,
-            );
+        state.add_stack(job_id.clone(), stack);
 
-            // Use the stored stack while holding the write lock.
-            let child_pid = state.with_stack(
-                &job_id,
-                |stack| {
-                    create_process(
-                        stack,
-                        context,
-                    )
-                },
-            )??;
+        let child_pid = state
+            .with_stack(&job_id, |stack| {
+                self.process_spawner.create_process(stack, context)
+            })
+            .map_err(|error| {
+                StartRuntimeError::StackAccessFailed(error.to_string())
+            })?
+            .map_err(StartRuntimeError::ProcessCreationFailed)?;
 
-            state.set_pid(
-                &job_id,
-                child_pid,
-            )?;
+        state
+            .set_pid(&job_id, child_pid)
+            .map_err(|error| {
+                StartRuntimeError::ProcessIdUpdateFailed(error.to_string())
+            })?;
 
-            Ok(())
-        }
-
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = state;
-            let _ = job;
-
-            Err(
-                "Runtime process isolation is only supported on Linux"
-                    .to_string(),
-            )
-        }
+        Ok(())
     }
 }

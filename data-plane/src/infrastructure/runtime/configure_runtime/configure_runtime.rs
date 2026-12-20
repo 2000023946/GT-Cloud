@@ -1,23 +1,29 @@
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
     domain::job::Job,
-    infrastructure::runtime::{
-        helpers::working_directory_manager::WorkingDirectoryManager,
-        states::{
-            process_state::ProcessState,
-            runtime_state::RuntimeState,
-        },
+    infrastructure::runtime::states::{
+        process_state::ProcessState,
+        runtime_state::RuntimeState,
+    },
+    ports::i_working_directory_manager::{
+        IWorkingDirectoryManager,
+        WorkingDirectoryError,
     },
 };
 
-pub struct ConfigureRuntime {
-    pub(crate) working_directory_manager: WorkingDirectoryManager,
+#[derive(Debug, Serialize, Deserialize)]
+pub enum ConfigureRuntimeError {
+    WorkingDirectoryCreationFailed(WorkingDirectoryError),
 }
 
-impl ConfigureRuntime {
-    pub fn new(
-        working_directory_manager: WorkingDirectoryManager,
-    ) -> Self {
+pub struct ConfigureRuntime<W: IWorkingDirectoryManager> {
+    pub(crate) working_directory_manager: W,
+}
+
+impl<W: IWorkingDirectoryManager> ConfigureRuntime<W> {
+    pub fn new(working_directory_manager: W) -> Self {
         Self {
             working_directory_manager,
         }
@@ -27,37 +33,19 @@ impl ConfigureRuntime {
         &self,
         state: &RuntimeState,
         job: &Job,
-    ) -> Result<(), String> {
+    ) -> Result<(), ConfigureRuntimeError> {
         let job_id = job.id.clone();
 
-        let mut command_parts =
-            job.app.command.split_whitespace();
+        let mut command_parts = job.app.command.split_whitespace();
 
-        let program = match command_parts.next() {
-            Some(program) => program.to_string(),
+        let program = command_parts.next().unwrap_or_default().to_string();
 
-            None => {
-                return Err(
-                    "Command cannot be empty".to_string()
-                );
-            }
-        };
-
-        let args =
-            command_parts
-                .map(String::from)
-                .collect();
+        let args = command_parts.map(String::from).collect();
 
         let working_directory = self
             .working_directory_manager
             .create_directory(&job_id)
-            .map_err(|error| {
-                format!(
-                    "Failed to create working directory for job {}: {}",
-                    job_id,
-                    error
-                )
-            })?;
+            .map_err(ConfigureRuntimeError::WorkingDirectoryCreationFailed)?;
 
         let process_state = ProcessState {
             program,
@@ -67,10 +55,7 @@ impl ConfigureRuntime {
             pid: None,
         };
 
-        state.add_process(
-            job_id,
-            process_state,
-        );
+        state.add_process(job_id, process_state);
 
         Ok(())
     }

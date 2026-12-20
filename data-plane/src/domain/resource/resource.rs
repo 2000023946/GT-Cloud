@@ -1,28 +1,44 @@
+use serde::Deserialize;
+use serde::Serialize;
+
 use crate::domain::globals::globals::MAX_CPU;
 use crate::domain::globals::globals::MAX_MEMORY;
-#[derive(Clone)]
+
+#[derive(Clone, Debug)]
 pub struct Resource {
     pub cpu: f32,
     pub memory: f32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+
+pub enum ResourceError {
+    CpuTooSmall,
+    CpuTooLarge,
+    MemoryTooSmall,
+    MemoryTooLarge,
 }
 
 impl Resource {
     pub fn new(
         cpu: f32,
-        memory: f32
-    ) -> Result<Self, String> {
+        memory: f32,
+    ) -> Result<Self, ResourceError> {
         if cpu <= 0.0 {
-            return Err("CPU cannot be negative!".to_string());
+            return Err(ResourceError::CpuTooSmall);
         }
+
         if cpu >= MAX_CPU as f32 {
-            return Err("CPU too big!".to_string());
+            return Err(ResourceError::CpuTooLarge);
         }
+
         if memory <= 0.0 {
-            return Err("Memory cannot be negative!".to_string());
+            return Err(ResourceError::MemoryTooSmall);
         }
+
         if memory >= MAX_MEMORY as f32 {
-            return Err("Memory too big!".to_string());
+            return Err(ResourceError::MemoryTooLarge);
         }
-        Ok(Self {cpu: cpu, memory: memory})
+
+        Ok(Self { cpu, memory })
     }
 }

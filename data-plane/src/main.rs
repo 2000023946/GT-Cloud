@@ -6,7 +6,7 @@ mod handlers;
 mod domain;
 mod infrastructure;
 mod ports;
-mod integrated_test;
+mod main_test;
 
 use std::{io, net::SocketAddr, sync::Arc};
 

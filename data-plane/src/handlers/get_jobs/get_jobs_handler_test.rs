@@ -1,110 +1,71 @@
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::Arc;
 
-    use axum::extract::State;
+    use axum::{
+        extract::State,
+        http::StatusCode,
+    };
 
-    use crate::app::i_app::IApp;
-    use crate::applications::{
-        get_job_logs::{
-            get_job_logs_request::GetJobLogsRequest,
-            get_job_logs_response::GetJobLogsResponse,
+    use crate::{
+        app::{
+            i_app::IApp,
+            mock_app::{MockApp, MockResponse},
         },
-        get_job_resources::{
-            get_job_resources_request::GetJobResourcesRequest,
-            get_job_resources_response::GetJobResourcesResponse,
+        applications::get_jobs::get_jobs_response::{
+            GetJobsError,
+            GetJobsResponse,
         },
-        get_jobs::get_jobs_response::GetJobsResponse,
-        start_job::{
-            start_job_request::StartJobRequest,
-            start_job_response::StartJobResponse,
-        },
-        stop_job::{
-            stop_job_request::StopJobRequest,
-            stop_job_response::StopJobResponse,
+        handlers::{
+            get_jobs::get_jobs_handler::get_jobs_handler,
+            handler_state::HandlerState,
         },
     };
-use crate::handlers::get_jobs::get_jobs_handler::get_jobs_handler;
-use crate::handlers::handler_state::HandlerState;
 
-    struct MockApp {
-        jobs_response: GetJobsResponse,
-    }
-
-    impl IApp for MockApp {
-        fn start_job(&self, _request: StartJobRequest) -> StartJobResponse {
-            unimplemented!()
-        }
-
-        fn stop_job(&self, _request: StopJobRequest) -> StopJobResponse {
-            unimplemented!()
-        }
-
-        fn get_jobs(&self) -> GetJobsResponse {
-            GetJobsResponse {
-                jobs: self.jobs_response.jobs.clone(),
-                is_error: self.jobs_response.is_error,
-                message: self.jobs_response.message.clone(),
-            }
-        }
-
-        fn get_job_logs(
-            &self,
-            _request: GetJobLogsRequest,
-        ) -> GetJobLogsResponse {
-            unimplemented!()
-        }
-
-        fn get_job_resources(
-            &self,
-            _request: GetJobResourcesRequest,
-        ) -> GetJobResourcesResponse {
-            unimplemented!()
-        }
+    fn create_state(response: MockResponse) -> HandlerState {
+        let app: Arc<dyn IApp> = Arc::new(MockApp::new(response));
+        HandlerState { app }
     }
 
     #[tokio::test]
     async fn test_get_jobs_handler_success() {
-        let expected_jobs = vec![
-            "job-1".to_string(),
-            "job-2".to_string(),
-            "job-3".to_string(),
-        ];
-
-        let mock_app = MockApp {
-            jobs_response: GetJobsResponse::success(expected_jobs.clone()),
-        };
-
-        let state = HandlerState {
-            app: Arc::new(mock_app),
-        };
+        let state = create_state(MockResponse::Success);
 
         let result = get_jobs_handler(State(state)).await;
-        let response = result.0;
 
-        assert_eq!(response.jobs, expected_jobs);
+        assert!(result.is_ok());
+
+        let response = result.unwrap().0;
+
+        assert_eq!(response.jobs, vec!["job-1".to_string()]);
         assert!(!response.is_error);
-        assert_eq!(response.message, "");
+        assert_eq!(response.message, "Jobs successfully retrieved!");
+        assert!(response.error.is_none());
     }
 
     #[tokio::test]
-    async fn test_get_jobs_handler_error() {
-        let expected_message = "Failed to retrieve jobs".to_string();
-
-        let mock_app = MockApp {
-            jobs_response: GetJobsResponse::error(expected_message.clone()),
-        };
-
-        let state = HandlerState {
-            app: Arc::new(mock_app),
-        };
+    async fn test_get_jobs_handler_runtime_retrieval_failed() {
+        let state = create_state(MockResponse::RuntimeRetrievalFailed);
 
         let result = get_jobs_handler(State(state)).await;
-        let response = result.0;
 
+        assert!(result.is_err());
+
+        let (status, response) = result.unwrap_err();
+        let response = response.0;
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert!(response.jobs.is_empty());
         assert!(response.is_error);
-        assert_eq!(response.message, expected_message);
+        assert_eq!(
+            response.message,
+            "Failed to retrieve jobs: Mock runtime retrieval failure"
+        );
+        assert!(matches!(
+            response.error,
+            Some(GetJobsError::RuntimeRetrievalFailed(_))
+        ));
     }
 }

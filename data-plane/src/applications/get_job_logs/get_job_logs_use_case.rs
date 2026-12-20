@@ -3,20 +3,25 @@ use std::sync::Arc;
 use crate::{
     applications::get_job_logs::{
         get_job_logs_request::GetJobLogsRequest,
-        get_job_logs_response::GetJobLogsResponse,
+        get_job_logs_response::{
+            GetJobLogsError,
+            GetJobLogsResponse,
+        },
     },
-    infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager,
-    ports::i_logs_reader::ILogsReader,
+    ports::{
+        i_logs_reader::ILogsReader,
+        i_working_directory_manager::IWorkingDirectoryManager,
+    },
 };
 
-pub struct GetJobLogsUseCase<R: ILogsReader> {
-    pub directory_manager: Arc<WorkingDirectoryManager>,
+pub struct GetJobLogsUseCase<R: ILogsReader, W: IWorkingDirectoryManager> {
+    pub directory_manager: Arc<W>,
     pub logs_reader: Arc<R>,
 }
 
-impl<R: ILogsReader> GetJobLogsUseCase<R> {
+impl<R: ILogsReader, W: IWorkingDirectoryManager> GetJobLogsUseCase<R, W> {
     pub fn new(
-        directory_manager: Arc<WorkingDirectoryManager>,
+        directory_manager: Arc<W>,
         logs_reader: Arc<R>,
     ) -> Self {
         Self {
@@ -27,20 +32,32 @@ impl<R: ILogsReader> GetJobLogsUseCase<R> {
 
     pub fn execute(&self, request: GetJobLogsRequest) -> GetJobLogsResponse {
         let directory = match self.directory_manager.create_directory(&request.job_id) {
-            Ok(dir) => dir,
-            Err(err) => return GetJobLogsResponse::error(err.to_string()),
+            Ok(directory) => directory,
+            Err(error) => {
+                return GetJobLogsResponse::create_error(
+                    GetJobLogsError::DirectoryCreationFailed(format!("{error:?}")),
+                );
+            }
         };
 
-        let std_err = match self.logs_reader.read_stderr(directory.clone()) {
-            Ok(std_err) => std_err,
-            Err(err) => return GetJobLogsResponse::error(err.to_string()),
+        let stderr = match self.logs_reader.read_stderr(directory.clone()) {
+            Ok(stderr) => stderr,
+            Err(error) => {
+                return GetJobLogsResponse::create_error(
+                    GetJobLogsError::StderrRetrievalFailed(format!("{error:?}")),
+                );
+            }
         };
 
-        let std_out = match self.logs_reader.read_stdout(directory) {
-            Ok(std_out) => std_out,
-            Err(err) => return GetJobLogsResponse::error(err.to_string()),
+        let stdout = match self.logs_reader.read_stdout(directory) {
+            Ok(stdout) => stdout,
+            Err(error) => {
+                return GetJobLogsResponse::create_error(
+                    GetJobLogsError::StdoutRetrievalFailed(format!("{error:?}")),
+                );
+            }
         };
 
-        GetJobLogsResponse::success(std_out, std_err)
+        GetJobLogsResponse::create_success(stdout, stderr)
     }
 }

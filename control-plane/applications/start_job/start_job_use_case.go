@@ -19,38 +19,50 @@ func NewStartJobUseCase(
 	serviceRepo repository.IServiceRepository,
 	dataPlane application.IDataPlane,
 ) *StartJobUseCase {
-	return &StartJobUseCase{codeRepo: codeRepo, serviceRepo: serviceRepo, dataPlane: dataPlane}
+	return &StartJobUseCase{
+		codeRepo:    codeRepo,
+		serviceRepo: serviceRepo,
+		dataPlane:   dataPlane,
+	}
 }
 
 func (s *StartJobUseCase) Execute(request StartJobRequest) (StartJobResponse, error) {
-	// make sure none of the request objects is not empty or none
+	// Validate request
 	err := request.IsValid()
 	if err != nil {
-		return StartJobResponseError(err), nil
+		return StartJobResponseError(err, StartJobValidationFailed), nil
 	}
-	// validate the resource + create Resource object
-	newResource, err := resource.NewResource(float32(request.CpuResource), float32(request.MemoryResource))
+
+	// Validate and create resource
+	newResource, err := resource.NewResource(
+		float32(request.CpuResource),
+		float32(request.MemoryResource),
+	)
 	if err != nil {
-		return StartJobResponseError(err), nil
+		return StartJobResponseError(err, StartJobResourceCreationFailed), nil
 	}
-	// save to the code to the system and get codepath
+
+	// Save code and retrieve code path
 	codepath, err := s.codeRepo.Save(request.CodeFile)
 	if err != nil {
-		return StartJobResponseError(err), nil
+		return StartJobResponseError(err, StartJobCodeSaveFailed), nil
 	}
-	// create the App object
+
+	// Create application and service
 	newApp := app.CreateApp(codepath, request.StartCommand)
-	// create the service object
 	newService := service.CreateService(*newApp, *newResource, request.Name)
-	// save the service object
+
+	// Save service
 	err = s.serviceRepo.Create(newService)
 	if err != nil {
-		return StartJobResponseError(err), nil
+		return StartJobResponseError(err, StartJobServiceCreationFailed), nil
 	}
-	// send the request to the control plane
+
+	// Start job on data plane
 	err = s.dataPlane.StartJob(newService)
 	if err != nil {
-		return StartJobResponseError(err), nil
+		return StartJobResponseError(err, StartJobDataPlaneFailed), nil
 	}
+
 	return StartJobResponseSuccess(), nil
 }

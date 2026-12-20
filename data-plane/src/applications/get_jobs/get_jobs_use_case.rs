@@ -1,7 +1,11 @@
+
 use std::sync::Arc;
 
 use crate::{
-    applications::get_jobs::get_jobs_response::GetJobsResponse,
+    applications::get_jobs::get_jobs_response::{
+        GetJobsError,
+        GetJobsResponse,
+    },
     ports::runtime::Runtime,
 };
 
@@ -16,8 +20,11 @@ impl<R: Runtime> GetJobsUseCase<R> {
 
     pub fn execute(&self) -> GetJobsResponse {
         match self.runtime.get_jobs() {
-            Ok(jobs) => GetJobsResponse::success(jobs),
-            Err(err) => GetJobsResponse::error(err.to_string()),
+            Ok(jobs) => GetJobsResponse::create_success(jobs),
+
+            Err(error) => GetJobsResponse::create_error(
+                GetJobsError::RuntimeRetrievalFailed(error),
+            ),
         }
     }
 }

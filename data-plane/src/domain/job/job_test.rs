@@ -3,8 +3,6 @@
 mod tests {
     use crate::domain::job::{Job, JobStatus};
 
-use super::*;
-
     #[test]
     fn test_new_job() {
         let job = Job::new(
@@ -14,25 +12,22 @@ use super::*;
             512.0,
             "/tmp/app".to_string(),
             "python main.py".to_string(),
-        );
+            vec![],
+        )
+        .expect("Job creation should succeed");
 
-        // Job fields
         assert_eq!(job.id, "job-001");
         assert_eq!(job.name, "test-job");
 
-        // App fields
         assert_eq!(job.app.id, "job-001");
         assert_eq!(job.app.code_path, "/tmp/app");
         assert_eq!(job.app.command, "python main.py");
         assert!(job.app.environment.is_empty());
 
-        // Resource fields
         assert_eq!(job.resources.cpu, 2.0);
         assert_eq!(job.resources.memory, 512.0);
 
-        // Default state
         assert!(matches!(job.status, JobStatus::Starting));
-
     }
 
     #[test]
@@ -44,7 +39,9 @@ use super::*;
             256.0,
             "/app".to_string(),
             "./start.sh".to_string(),
-        );
+            vec![],
+        )
+        .expect("Job creation should succeed");
 
         assert_eq!(job.id, job.app.id);
     }
@@ -58,7 +55,9 @@ use super::*;
             1024.0,
             "/app".to_string(),
             "node server.js".to_string(),
-        );
+            vec![],
+        )
+        .expect("Job creation should succeed");
 
         assert_eq!(job.resources.cpu, 4.0);
         assert_eq!(job.resources.memory, 1024.0);
