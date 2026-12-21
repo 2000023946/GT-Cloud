@@ -57,12 +57,14 @@ func TestMockJsonAdapter_MarshalError(t *testing.T) {
 }
 
 func TestMockJsonAdapter_UnmarshalResource(t *testing.T) {
-	expected := resource.Resource{}
-	data := []byte(`{"name":"test"}`)
-
-	mock := &MockJsonAdapter{
-		Resource: expected,
+	expected := resource.Resource{
+		CPU:    2.5,
+		Memory: 512,
 	}
+
+	data := []byte(`{"CPU":2.5,"Memory":512}`)
+
+	mock := &MockJsonAdapter{}
 
 	var result resource.Resource
 
@@ -97,17 +99,20 @@ func TestMockJsonAdapter_UnmarshalResource(t *testing.T) {
 
 func TestMockJsonAdapter_UnmarshalServices(t *testing.T) {
 	expected := []service.Service{
-		{},
-		{},
+		{ID: "service-1"},
+		{ID: "service-2"},
 	}
 
-	mock := &MockJsonAdapter{
-		Services: expected,
-	}
+	data := []byte(`[
+		{"ID":"service-1"},
+		{"ID":"service-2"}
+	]`)
+
+	mock := &MockJsonAdapter{}
 
 	var result []service.Service
 
-	err := mock.Unmarshal([]byte(`[]`), &result)
+	err := mock.Unmarshal(data, &result)
 
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -141,6 +146,22 @@ func TestMockJsonAdapter_UnmarshalError(t *testing.T) {
 	}
 }
 
+func TestMockJsonAdapter_UnmarshalInvalidJSON(t *testing.T) {
+	mock := &MockJsonAdapter{}
+
+	var result resource.Resource
+
+	err := mock.Unmarshal([]byte(`invalid JSON`), &result)
+
+	if err == nil {
+		t.Fatal("expected JSON unmarshalling error")
+	}
+
+	if !mock.UnmarshalMethod.Called {
+		t.Fatal("expected UnmarshalMethod to be called")
+	}
+}
+
 func TestMockJsonAdapter_UnmarshalUnsupportedType(t *testing.T) {
 	mock := &MockJsonAdapter{}
 
@@ -156,8 +177,8 @@ func TestMockJsonAdapter_UnmarshalUnsupportedType(t *testing.T) {
 		t.Fatal("expected UnmarshalMethod to be called")
 	}
 
-	if result != "" {
-		t.Fatalf("expected result to remain unchanged, got %q", result)
+	if result != "test" {
+		t.Fatalf("expected result %q, got %q", "test", result)
 	}
 }
 

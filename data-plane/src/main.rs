@@ -30,8 +30,8 @@ pub fn create_router(state: HandlerState) -> Router {
         .route("/start_job", post(start_job_handler))
         .route("/delete_job/{job_id}", delete(stop_job_handler))
         .route("/job_resources/{job_id}", get(get_job_resources_handler))
-        .route("/job_logs/", get(get_jobs_handler))
-        .route("/get_logs/{job_id}", get(get_logs_handler))
+        .route("/jobs", get(get_jobs_handler))
+        .route("/job_logs/{job_id}", get(get_logs_handler))
         .with_state(state)
 }
 

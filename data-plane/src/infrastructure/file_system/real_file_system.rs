@@ -46,6 +46,12 @@ impl IFileSystem for RealFileSystem {
         path: &str,
         contents: &[u8],
     ) -> Result<(), FileSystemError> {
+        let parent = std::path::Path::new(path)
+            .parent()
+            .ok_or(FileSystemError::InvalidPath)?;
+
+        fs::create_dir_all(parent).map_err(Self::map_error)?;
+
         fs::write(path, contents).map_err(Self::map_error)
     }
 

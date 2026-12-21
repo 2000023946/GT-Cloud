@@ -34,8 +34,10 @@ func StopJob(app app.IApp, w http.ResponseWriter, r *http.Request) {
 
 func stopJobErrorStatus(errorType stop_job.StopJobErrorType) int {
 	switch errorType {
+	case stop_job.StopJobServiceRetrievalFailed:
+		return http.StatusNotFound
+
 	case stop_job.StopJobDataPlaneFailed,
-		stop_job.StopJobServiceRetrievalFailed,
 		stop_job.StopJobCodeDeletionFailed,
 		stop_job.StopJobServiceDeletionFailed:
 		return http.StatusInternalServerError

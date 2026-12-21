@@ -1,8 +1,8 @@
 package json_adapter
 
 import (
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/resource"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/service"
+	"encoding/json"
+
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/mock_method"
 )
 
@@ -12,12 +12,8 @@ type UnmarshalInput struct {
 }
 
 type MockJsonAdapter struct {
-	MarshalMethod mock_method.MockMethod[any, []byte]
-
+	MarshalMethod   mock_method.MockMethod[any, []byte]
 	UnmarshalMethod mock_method.MockMethod[UnmarshalInput, struct{}]
-
-	Resource resource.Resource
-	Services []service.Service
 }
 
 func (m *MockJsonAdapter) Marshal(content any) ([]byte, error) {
@@ -35,13 +31,5 @@ func (m *MockJsonAdapter) Unmarshal(data []byte, v any) error {
 		return err
 	}
 
-	switch result := v.(type) {
-	case *resource.Resource:
-		*result = m.Resource
-
-	case *[]service.Service:
-		*result = m.Services
-	}
-
-	return nil
+	return json.Unmarshal(data, v)
 }

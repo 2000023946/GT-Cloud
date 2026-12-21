@@ -1,11 +1,11 @@
 
-use crate::ports::{
+use crate::{domain::globals::globals::WORKING_DIRECTORY_ROOT, ports::{
     i_file_system::IFileSystem,
     i_working_directory_manager::{
         IWorkingDirectoryManager,
         WorkingDirectoryError,
     },
-};
+}};
 
 pub struct WorkingDirectoryManager<F: IFileSystem> {
     pub(crate) root: String,
@@ -15,7 +15,7 @@ pub struct WorkingDirectoryManager<F: IFileSystem> {
 impl<F: IFileSystem> WorkingDirectoryManager<F> {
     pub fn new(file_system: F) -> Self {
         Self {
-            root: "/tmp/working_directory".to_string(),
+            root: WORKING_DIRECTORY_ROOT.to_string(),
             file_system,
         }
     }

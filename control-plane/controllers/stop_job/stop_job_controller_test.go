@@ -2,11 +2,10 @@ package stop_job_controller
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"errors"
 
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/app"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/stop_job"
@@ -75,27 +74,31 @@ func TestStopJob(t *testing.T) {
 	})
 
 	t.Run("data plane error - returns 500", func(t *testing.T) {
-		testStopJobErrorStatus(t, stop_job.StopJobDataPlaneFailed)
+		testStopJobErrorStatus(t, stop_job.StopJobDataPlaneFailed, http.StatusInternalServerError)
 	})
 
-	t.Run("service retrieval error - returns 500", func(t *testing.T) {
-		testStopJobErrorStatus(t, stop_job.StopJobServiceRetrievalFailed)
+	t.Run("service retrieval error - returns 404", func(t *testing.T) {
+		testStopJobErrorStatus(t, stop_job.StopJobServiceRetrievalFailed, http.StatusNotFound)
 	})
 
 	t.Run("code deletion error - returns 500", func(t *testing.T) {
-		testStopJobErrorStatus(t, stop_job.StopJobCodeDeletionFailed)
+		testStopJobErrorStatus(t, stop_job.StopJobCodeDeletionFailed, http.StatusInternalServerError)
 	})
 
 	t.Run("service deletion error - returns 500", func(t *testing.T) {
-		testStopJobErrorStatus(t, stop_job.StopJobServiceDeletionFailed)
+		testStopJobErrorStatus(t, stop_job.StopJobServiceDeletionFailed, http.StatusInternalServerError)
 	})
 
 	t.Run("unknown error type - returns 500", func(t *testing.T) {
-		testStopJobErrorStatus(t, stop_job.StopJobErrorType("UNKNOWN"))
+		testStopJobErrorStatus(t, stop_job.StopJobErrorType("UNKNOWN"), http.StatusInternalServerError)
 	})
 }
 
-func testStopJobErrorStatus(t *testing.T, errorType stop_job.StopJobErrorType) {
+func testStopJobErrorStatus(
+	t *testing.T,
+	errorType stop_job.StopJobErrorType,
+	expectedStatus int,
+) {
 	t.Helper()
 
 	mockApp := &app.MockApp{}
@@ -114,8 +117,8 @@ func testStopJobErrorStatus(t *testing.T, errorType stop_job.StopJobErrorType) {
 
 	mux.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, rec.Code)
+	if rec.Code != expectedStatus {
+		t.Fatalf("expected status %d, got %d", expectedStatus, rec.Code)
 	}
 
 	if !mockApp.StopJobMock.Called || mockApp.StopJobMock.CallCount != 1 {

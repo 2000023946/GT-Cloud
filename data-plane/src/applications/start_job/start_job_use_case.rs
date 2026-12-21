@@ -4,6 +4,7 @@ use crate::applications::start_job::{
     start_job_request::StartJobRequest,
     start_job_response::StartJobResponse,
 };
+use crate::domain::globals::globals::WORKING_DIRECTORY_ROOT;
 use crate::domain::job::Job;
 use crate::ports::i_code_repository::ICodeRepository;
 use crate::ports::resource_manager::ResourceManager;
@@ -56,9 +57,37 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
         };
 
         // 2. Save the code.
+        let file_name = std::path::Path::new(&request.path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| {
+                StartJobResponse::create_error(
+                    StartJobError::CodeRepositoryFailed(
+                        "Invalid file path: unable to extract filename".to_string(),
+                    ),
+                )
+            });
+
+        let file_name = match file_name {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+
+        let code_path = format!(
+            "{}/{}/{}",
+            WORKING_DIRECTORY_ROOT.trim_end_matches('/'),
+            job.id,
+            file_name
+        );
+
+        println!("[StartJob] Job ID: {}", job.id);
+        println!("[StartJob] Original request path: {}", request.path);
+        println!("[StartJob] Extracted filename: {}", file_name);
+        println!("[StartJob] Destination path: {}", code_path);
+
         if let Err(error) = self
             .code_repository
-            .create(request.file, request.path)
+            .create(request.file, code_path)
         {
             return StartJobResponse::create_error(
                 StartJobError::CodeRepositoryFailed(format!("{error:?}")),

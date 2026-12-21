@@ -20,9 +20,25 @@ impl<T: IFileSystem> ICodeRepository for CodeRepository<T> {
         code: Vec<u8>,
         path: String,
     ) -> Result<(), CodeRepositoryError> {
-        self.file_system
-            .write_file(&path, &code)
-            .map_err(CodeRepositoryError::FileCreationFailed)
+        println!("[CodeRepository] Creating file at: {}", path);
+        println!(
+            "[CodeRepository] File contents length: {} bytes",
+            code.len()
+        );
+
+        match self.file_system.write_file(&path, &code) {
+            Ok(()) => {
+                println!("[CodeRepository] File created successfully.");
+                Ok(())
+            }
+            Err(err) => {
+                println!(
+                    "[CodeRepository] File creation failed: {:?}",
+                    err
+                );
+                Err(CodeRepositoryError::FileCreationFailed(err))
+            }
+        }
     }
 
     fn delete(
