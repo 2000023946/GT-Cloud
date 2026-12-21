@@ -13,6 +13,7 @@ pub trait ICodeRepository {
         &self,
         code: Vec<u8>,
         path: String,
+        job_id: String,
     ) -> Result<(), CodeRepositoryError>;
 
     fn delete(

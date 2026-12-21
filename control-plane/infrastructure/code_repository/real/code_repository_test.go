@@ -3,88 +3,40 @@ package code_repository
 import (
 	"bytes"
 	"errors"
-	"io"
 	"mime/multipart"
 	"os"
 	"strings"
 	"testing"
+
+	disk_manager_mock "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/disk_manager/mock"
+	file_mock "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/file/mock"
 )
 
-// Mock IFile
-type mockFile struct {
-	filename string
-	content  []byte
-	openErr  error
-}
-
-func (m *mockFile) Filename() string {
-	return m.filename
-}
-
-func (m *mockFile) Open() (multipart.File, error) {
-	if m.openErr != nil {
-		return nil, m.openErr
-	}
-	return &mockMultipartFile{Reader: bytes.NewReader(m.content)}, nil
-}
-
-func (m *mockFile) Size() int {
-	return len(m.content)
-}
-
-// Mock multipart.File
-type mockMultipartFile struct {
-	*bytes.Reader
-}
-
-func (m *mockMultipartFile) Close() error {
-	return nil
-}
-
-// Mock IDiskManager
-type mockDiskManager struct {
-	readErr  error
-	writeErr error
-
-	readContent []byte
-
-	writtenPath string
-	writtenData []byte
-	writtenPerm os.FileMode
-}
-
-func (m *mockDiskManager) ReadAll(r io.Reader) ([]byte, error) {
-	if m.readErr != nil {
-		return nil, m.readErr
-	}
-
-	return io.ReadAll(r)
-}
-
-func (m *mockDiskManager) WriteFile(name string, data []byte, perm os.FileMode) error {
-	m.writtenPath = name
-	m.writtenData = data
-	m.writtenPerm = perm
-
-	return m.writeErr
-}
-
-// Tests
 func TestCodeRepository_Save(t *testing.T) {
 	t.Run("successful save", func(t *testing.T) {
 		content := []byte("package main")
 
-		diskManager := &mockDiskManager{}
+		diskManager := &disk_manager_mock.MockDiskManager{}
 		repository := CodeRepository{
 			diskManager: diskManager,
 		}
 
-		codeFile := &mockFile{
-			filename: "main.go",
-			content:  content,
+		tempFile, err := os.CreateTemp(t.TempDir(), "main.go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tempFile.Close()
+
+		if _, err := tempFile.Write(content); err != nil {
+			t.Fatal(err)
 		}
 
-		path, err := repository.Save(codeFile)
+		codeFile := file_mock.CreateMockCodeFile("main.go", len(content))
+		codeFile.OpenMethod.Callback = func(_ struct{}) (multipart.File, error) {
+			return os.Open(tempFile.Name())
+		}
+
+		path, err := repository.Save(&codeFile)
 
 		if err != nil {
 			t.Fatalf("expected no error, got: %v", err)
@@ -98,35 +50,39 @@ func TestCodeRepository_Save(t *testing.T) {
 			t.Errorf("expected path to end with /main.go, got %s", path)
 		}
 
-		if diskManager.writtenPath != path {
-			t.Errorf("expected written path %s, got %s", path, diskManager.writtenPath)
+		if len(diskManager.WriteMethod.Inputs) == 0 {
+			t.Fatal("expected WriteFile to be called")
 		}
 
-		if !bytes.Equal(diskManager.writtenData, content) {
-			t.Errorf("expected written content %s, got %s", content, diskManager.writtenData)
+		writeInput := diskManager.WriteMethod.Inputs[0]
+
+		if writeInput.Name != path {
+			t.Errorf("expected written path %s, got %s", path, writeInput.Name)
 		}
 
-		if diskManager.writtenPerm != 0644 {
-			t.Errorf("expected permission 0644, got %v", diskManager.writtenPerm)
+		if !bytes.Equal(writeInput.Data, content) {
+			t.Errorf("expected written content %s, got %s", content, writeInput.Data)
+		}
+
+		if writeInput.Perm != 0644 {
+			t.Errorf("expected permission 0644, got %v", writeInput.Perm)
 		}
 	})
 
 	t.Run("file open error", func(t *testing.T) {
 		expectedErr := errors.New("failed to open file")
 
-		diskManager := &mockDiskManager{}
+		diskManager := &disk_manager_mock.MockDiskManager{}
 		repository := CodeRepository{
 			diskManager: diskManager,
 		}
 
-		codeFile := &mockFile{
-			filename: "main.go",
-			openErr:  expectedErr,
-		}
+		codeFile := file_mock.CreateMockCodeFile("main.go", 10)
+		codeFile.OpenMethod.Err = expectedErr
 
-		path, err := repository.Save(codeFile)
+		path, err := repository.Save(&codeFile)
 
-		if err != expectedErr {
+		if !errors.Is(err, expectedErr) {
 			t.Errorf("expected error %v, got %v", expectedErr, err)
 		}
 
@@ -138,22 +94,27 @@ func TestCodeRepository_Save(t *testing.T) {
 	t.Run("read file error", func(t *testing.T) {
 		expectedErr := errors.New("failed to read file")
 
-		diskManager := &mockDiskManager{
-			readErr: expectedErr,
-		}
+		diskManager := &disk_manager_mock.MockDiskManager{}
+		diskManager.ReadMethod.Err = expectedErr
 
 		repository := CodeRepository{
 			diskManager: diskManager,
 		}
 
-		codeFile := &mockFile{
-			filename: "main.go",
-			content:  []byte("package main"),
+		tempFile, err := os.CreateTemp(t.TempDir(), "main.go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tempFile.Close()
+
+		codeFile := file_mock.CreateMockCodeFile("main.go", 10)
+		codeFile.OpenMethod.Callback = func(_ struct{}) (multipart.File, error) {
+			return os.Open(tempFile.Name())
 		}
 
-		path, err := repository.Save(codeFile)
+		path, err := repository.Save(&codeFile)
 
-		if err != expectedErr {
+		if !errors.Is(err, expectedErr) {
 			t.Errorf("expected error %v, got %v", expectedErr, err)
 		}
 
@@ -165,22 +126,27 @@ func TestCodeRepository_Save(t *testing.T) {
 	t.Run("write file error", func(t *testing.T) {
 		expectedErr := errors.New("failed to write file")
 
-		diskManager := &mockDiskManager{
-			writeErr: expectedErr,
-		}
+		diskManager := &disk_manager_mock.MockDiskManager{}
+		diskManager.WriteMethod.Err = expectedErr
 
 		repository := CodeRepository{
 			diskManager: diskManager,
 		}
 
-		codeFile := &mockFile{
-			filename: "main.go",
-			content:  []byte("package main"),
+		tempFile, err := os.CreateTemp(t.TempDir(), "main.go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tempFile.Close()
+
+		codeFile := file_mock.CreateMockCodeFile("main.go", 10)
+		codeFile.OpenMethod.Callback = func(_ struct{}) (multipart.File, error) {
+			return os.Open(tempFile.Name())
 		}
 
-		path, err := repository.Save(codeFile)
+		path, err := repository.Save(&codeFile)
 
-		if err != expectedErr {
+		if !errors.Is(err, expectedErr) {
 			t.Errorf("expected error %v, got %v", expectedErr, err)
 		}
 

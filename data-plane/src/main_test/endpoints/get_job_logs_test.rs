@@ -1,4 +1,3 @@
-
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -23,7 +22,7 @@ async fn get_job_logs_returns_success() {
 
     let request = Request::builder()
         .method("GET")
-        .uri("/get_logs/job-123")
+        .uri("/job_logs/job-123")
         .body(Body::empty())
         .unwrap();
 
@@ -46,7 +45,7 @@ async fn get_job_logs_returns_directory_creation_failed() {
 
     let request = Request::builder()
         .method("GET")
-        .uri("/get_logs/job-123")
+        .uri("/job_logs/job-123")
         .body(Body::empty())
         .unwrap();
 
@@ -70,7 +69,7 @@ async fn get_job_logs_returns_stderr_retrieval_failed() {
 
     let request = Request::builder()
         .method("GET")
-        .uri("/get_logs/job-123")
+        .uri("/job_logs/job-123")
         .body(Body::empty())
         .unwrap();
 
@@ -94,7 +93,7 @@ async fn get_job_logs_returns_stdout_retrieval_failed() {
 
     let request = Request::builder()
         .method("GET")
-        .uri("/get_logs/job-123")
+        .uri("/job_logs/job-123")
         .body(Body::empty())
         .unwrap();
 

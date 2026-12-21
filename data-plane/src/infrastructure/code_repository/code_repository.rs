@@ -4,6 +4,8 @@ use crate::ports::i_code_repository::{
 };
 use crate::ports::i_file_system::IFileSystem;
 
+use std::path::Path;
+
 pub struct CodeRepository<T: IFileSystem> {
     file_system: T,
 }
@@ -19,14 +21,36 @@ impl<T: IFileSystem> ICodeRepository for CodeRepository<T> {
         &self,
         code: Vec<u8>,
         path: String,
+        job_id: String,
     ) -> Result<(), CodeRepositoryError> {
-        println!("[CodeRepository] Creating file at: {}", path);
+        let file_name = Path::new(&path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| {
+                CodeRepositoryError::FileCreationFailed(
+                    // Replace with your appropriate FileSystemError variant.
+                    todo!()
+                )
+            })?;
+
+        let destination_path = format!(
+            "{}/{}/{}",
+            crate::domain::globals::globals::WORKING_DIRECTORY_ROOT
+                .trim_end_matches('/'),
+            job_id,
+            file_name
+        );
+
+        println!(
+            "[CodeRepository] Creating file at: {}",
+            destination_path
+        );
         println!(
             "[CodeRepository] File contents length: {} bytes",
             code.len()
         );
 
-        match self.file_system.write_file(&path, &code) {
+        match self.file_system.write_file(&destination_path, &code) {
             Ok(()) => {
                 println!("[CodeRepository] File created successfully.");
                 Ok(())

@@ -66,7 +66,7 @@ func New(config Config) (*Infrastructure, error) {
 	client := &http.Client{Transport: transport, Timeout: config.HTTPTimeout}
 	httpAdapter := httpadapter.New(diskManager, client)
 	return &Infrastructure{
-		dataPlane:         worker.New(strings.TrimRight(endpoint.String(), "/"), jsonAdapter, httpAdapter),
+		dataPlane:         worker.New(strings.TrimRight(endpoint.String(), "/"), jsonAdapter, httpAdapter, diskManager),
 		serviceRepository: services.NewServiceRepository(),
 		codeRepository:    code.New(diskManager, root),
 		transport:         transport,

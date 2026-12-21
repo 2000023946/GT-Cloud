@@ -1,12 +1,20 @@
-
 use std::sync::Arc;
 
 use crate::{
     applications::start_job::{
-        start_job_request::StartJobRequest, start_job_response::StartJobError, start_job_use_case::StartJobUseCase,
-    }, infrastructure::{
-        code_repository::mock_code_repository::MockCodeRepository, resource_manager::mock::mock_resource_manager::MockResourceManager, runtime::{mock::mock_runtime::MockRuntime, start_runtime::start_runtime::StartRuntimeError},
-    }, ports::{
+        start_job_request::StartJobRequest,
+        start_job_response::StartJobError,
+        start_job_use_case::StartJobUseCase,
+    },
+    infrastructure::{
+        code_repository::mock_code_repository::MockCodeRepository,
+        resource_manager::mock::mock_resource_manager::MockResourceManager,
+        runtime::{
+            mock::mock_runtime::MockRuntime,
+            start_runtime::start_runtime::StartRuntimeError,
+        },
+    },
+    ports::{
         resource_manager::ResourceManagerError,
         runtime::RuntimeError,
     },
@@ -23,18 +31,6 @@ fn create_request() -> StartJobRequest {
         command: "echo hello".to_string(),
         environment: vec![],
     }
-}
-
-fn create_use_case() -> StartJobUseCase<
-    MockResourceManager,
-    MockRuntime,
-    MockCodeRepository,
-> {
-    StartJobUseCase::new(
-        Arc::new(MockResourceManager::new()),
-        Arc::new(MockRuntime::new()),
-        Arc::new(MockCodeRepository::new()),
-    )
 }
 
 fn create_use_case_with_mocks() -> (
@@ -108,8 +104,8 @@ fn start_job_fails_when_job_creation_fails() {
 
 #[test]
 fn start_job_fails_when_code_repository_fails() {
-    let (use_case, resource_manager, runtime, code_repository) =
-        create_use_case_with_mocks();
+    let resource_manager = Arc::new(MockResourceManager::new());
+    let runtime = Arc::new(MockRuntime::new());
 
     let mut failing_repository = MockCodeRepository::new();
     failing_repository.fail_create = true;
@@ -129,9 +125,11 @@ fn start_job_fails_when_code_repository_fails() {
     ));
 
     assert_eq!(*resource_manager.configure_calls.borrow(), 0);
-    assert_eq!(*runtime.configure_calls.borrow(), 0);
+    assert_eq!(*resource_manager.start_calls.borrow(), 0);
 
-    let _ = code_repository;
+    assert_eq!(*runtime.configure_calls.borrow(), 0);
+    assert_eq!(*runtime.start_calls.borrow(), 0);
+    assert_eq!(*runtime.get_pid_calls.borrow(), 0);
 }
 
 // RESOURCE CONFIGURATION

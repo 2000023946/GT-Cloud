@@ -1,4 +1,3 @@
-
 use crate::{
     infrastructure::code_repository::mock_code_repository::MockCodeRepository,
     ports::{
@@ -14,6 +13,7 @@ fn create_succeeds() {
     let result = repository.create(
         b"fn main() {}".to_vec(),
         "/mock/code.rs".to_string(),
+        "job-123".to_string(),
     );
 
     assert!(result.is_ok());
@@ -29,6 +29,7 @@ fn create_fails_when_configured() {
     let result = repository.create(
         b"fn main() {}".to_vec(),
         "/mock/code.rs".to_string(),
+        "job-123".to_string(),
     );
 
     assert!(matches!(

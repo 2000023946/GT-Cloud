@@ -2,7 +2,7 @@
   "id": "job-101",
   "app": {
     "id": "hello-python",
-    "codePath": "../workloads/test_jobs/hello_python/hello.py",
+    "codePath": "../workloads/hello_python/hello.py",
     "command": "python3 hello.py"
   },
   "status": "PENDING",

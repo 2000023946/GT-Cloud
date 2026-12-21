@@ -1,4 +1,3 @@
-
 use crate::{
     infrastructure::{
         file_system::mock_file_system::MockFileSystem,
@@ -19,7 +18,7 @@ fn get_directory_returns_expected_path() {
 
     let result = manager.get_directory("job-123");
 
-    assert_eq!(result, "/tmp/working_directory/job-123");
+    assert_eq!(result, "/app/GT-Cloud/job-123");
 }
 
 #[test]
@@ -28,7 +27,7 @@ fn get_resource_root_returns_expected_path() {
 
     let result = manager.get_resource_root();
 
-    assert_eq!(result, "/tmp/working_directory/resource");
+    assert_eq!(result, "/app/GT-Cloud/resource");
 }
 
 #[test]
@@ -39,7 +38,7 @@ fn create_directory_succeeds() {
 
     assert_eq!(
         result.unwrap(),
-        "/tmp/working_directory/job-123"
+        "/app/GT-Cloud/job-123"
     );
 }
 

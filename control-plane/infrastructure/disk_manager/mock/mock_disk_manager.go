@@ -14,8 +14,9 @@ type WriteFileInput struct {
 }
 
 type MockDiskManager struct {
-	ReadMethod  mock_method.MockMethod[io.Reader, []byte]
-	WriteMethod mock_method.MockMethod[WriteFileInput, struct{}]
+	ReadMethod     mock_method.MockMethod[io.Reader, []byte]
+	ReadFileMethod mock_method.MockMethod[string, []byte]
+	WriteMethod    mock_method.MockMethod[WriteFileInput, struct{}]
 }
 
 func (m *MockDiskManager) ReadAll(r io.Reader) ([]byte, error) {
@@ -26,6 +27,11 @@ func (m *MockDiskManager) ReadAll(r io.Reader) ([]byte, error) {
 	}
 
 	return io.ReadAll(r)
+}
+
+func (m *MockDiskManager) ReadFile(name string) ([]byte, error) {
+	result, err := m.ReadFileMethod.Execute(name)
+	return result, err
 }
 
 func (m *MockDiskManager) WriteFile(name string, data []byte, perm os.FileMode) error {

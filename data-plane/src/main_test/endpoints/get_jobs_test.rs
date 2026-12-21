@@ -1,4 +1,3 @@
-
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -23,7 +22,7 @@ async fn get_jobs_returns_success() {
 
     let request = Request::builder()
         .method("GET")
-        .uri("/job_logs/")
+        .uri("/jobs")
         .body(Body::empty())
         .unwrap();
 
@@ -46,7 +45,7 @@ async fn get_jobs_returns_runtime_retrieval_failed() {
 
     let request = Request::builder()
         .method("GET")
-        .uri("/job_logs/")
+        .uri("/jobs")
         .body(Body::empty())
         .unwrap();
 

@@ -40,7 +40,7 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
     pub fn start_job(&self, request: StartJobRequest) -> StartJobResponse {
         // 1. Create the job.
         let job = match Job::new(
-            request.id,
+            request.id.clone(),
             request.name,
             request.cpu,
             request.memory,
@@ -57,37 +57,9 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
         };
 
         // 2. Save the code.
-        let file_name = std::path::Path::new(&request.path)
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or_else(|| {
-                StartJobResponse::create_error(
-                    StartJobError::CodeRepositoryFailed(
-                        "Invalid file path: unable to extract filename".to_string(),
-                    ),
-                )
-            });
-
-        let file_name = match file_name {
-            Ok(name) => name,
-            Err(response) => return response,
-        };
-
-        let code_path = format!(
-            "{}/{}/{}",
-            WORKING_DIRECTORY_ROOT.trim_end_matches('/'),
-            job.id,
-            file_name
-        );
-
-        println!("[StartJob] Job ID: {}", job.id);
-        println!("[StartJob] Original request path: {}", request.path);
-        println!("[StartJob] Extracted filename: {}", file_name);
-        println!("[StartJob] Destination path: {}", code_path);
-
         if let Err(error) = self
             .code_repository
-            .create(request.file, code_path)
+            .create(request.file, request.path, request.id.clone())
         {
             return StartJobResponse::create_error(
                 StartJobError::CodeRepositoryFailed(format!("{error:?}")),

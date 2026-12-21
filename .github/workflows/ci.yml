@@ -90,3 +90,80 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: [control-plane, data-plane, client]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Build TypeScript client
+        working-directory: client
+        run: npm run build
+
+      - name: Build Control Plane Docker image
+        run: docker build -t gt-cloud-control-plane ./control-plane
+
+      - name: Build Data Plane Docker image
+        run: docker build -f data-plane/Dockerfile.run -t gt-cloud-data-plane ./data-plane
+
+      - name: Start GT-Cloud with Docker Compose
+        run: docker compose up -d
+
+      - name: Wait for Control Plane
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://localhost:8080/jobs > /dev/null; then
+              echo "Control Plane is ready."
+              exit 0
+            fi
+
+            echo "Waiting for Control Plane..."
+            sleep 2
+          done
+
+          echo "ERROR: Control Plane failed to start."
+          docker compose logs
+          exit 1
+
+      - name: Run Playground End-to-End Tests
+        working-directory: playground
+        run: |
+          set -o pipefail
+          python3 test_playground.py | tee test-output.log
+
+          grep -Fq "ALL CHECKS PASSED." test-output.log
+          grep -Fq "GT-CLOUD END-TO-END TEST PASSED." test-output.log
+
+      - name: Show Docker logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop GT-Cloud
+        if: always()
+        run: docker compose down

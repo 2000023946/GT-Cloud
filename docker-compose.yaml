@@ -1,0 +1,20 @@
+
+services:
+  data-plane:
+    image: gt-cloud-data-plane
+    container_name: gt-cloud-data-plane
+    privileged: true
+    ports:
+      - "8000:8080"
+    restart: unless-stopped
+
+  control-plane:
+    image: gt-cloud-control-plane
+    container_name: gt-cloud-control-plane
+    ports:
+      - "8080:8080"
+    environment:
+      DATA_PLANE_URL: http://data-plane:8080
+    depends_on:
+      - data-plane
+    restart: unless-stopped

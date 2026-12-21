@@ -19,3 +19,7 @@ func (s *DiskManager) WriteFile(name string, data []byte, perm os.FileMode) erro
 	}
 	return os.WriteFile(name, data, perm)
 }
+
+func (s *DiskManager) ReadFile(name string) ([]byte, error) {
+	return os.ReadFile(name)
+}

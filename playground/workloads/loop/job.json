@@ -2,7 +2,7 @@
   "id": "job-102",
   "app": {
     "id": "loop",
-    "codePath": "../workloads/test_jobs/loop/loop.py",
+    "codePath": "../workloads/loop/loop.py",
     "command": "python3 loop.py"
   },
   "status": "PENDING",

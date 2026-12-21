@@ -26,50 +26,58 @@ cd client
 npm install
 npm run build
 ```
-
 ## 2. Start GT-Cloud
 
-Before using the playground, you must start both the Go control plane and Rust data plane.
+GT-Cloud uses Docker Compose to start both the Go control plane and Rust data plane together.
 
-Open two separate terminals. Keep both services running while using the playground.
+Before starting GT-Cloud, make sure Docker is installed and running.
 
-### Terminal 1: Start the Go Control Plane
-
-From the repository root:
-
-```bash
-cd control-plane/cmd/main
-go run .
-```
-
-The Go control plane runs on port `8080`.
-
-### Terminal 2: Build and Start the Rust Data Plane
-
-Navigate to the data plane directory:
+From the repository root, build the Docker images:
 
 ```bash
 cd data-plane
-```
-
-Build the Docker image:
-
-```bash
 docker build -f Dockerfile.run -t gt-cloud-data-plane .
+
+cd ../control-plane
+docker build -t gt-cloud-control-plane .
+
+cd ..
 ```
 
-Start the container:
+Start both services using Docker Compose:
 
 ```bash
-docker run --rm --privileged \
-  -p 8000:8080 \
-  --name gt-cloud-data-plane \
-  gt-cloud-data-plane
+docker compose up
 ```
 
-The Rust data plane runs on port `8000` on your host machine.
+Alternatively, run the services in the background:
 
-**Both services must be running before proceeding.**
+```bash
+docker compose up -d
+```
+
+Docker Compose starts both services:
+
+| Service | Host Port | Purpose |
+|---|---:|---|
+| Go Control Plane | 8080 | Handles API requests and job management. |
+| Rust Data Plane | 8000 | Executes workloads and manages resources. |
+
+**Both services must be running before proceeding with the playground.**
+
+To view service logs:
+
+```bash
+docker compose logs -f
+```
+
+To stop both services:
+
+```bash
+docker compose down
+```
+
+You no longer need to open separate terminals or manually start each service. Docker Compose manages both services together.
 
 ## 3. Create Your Own Workload
 

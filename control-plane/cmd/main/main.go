@@ -10,6 +10,7 @@ import (
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/app"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/bootstrap"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/controllers"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/globals"
 )
 
 var (
@@ -71,7 +72,7 @@ func run() error {
 	log.Println("[Bootstrap] Loading configuration...")
 
 	config := bootstrap.Config{
-		DataPlaneURL:  getEnvOrDefault("DATA_PLANE_URL", "http://localhost:8000"),
+		DataPlaneURL:  globals.DataPlaneUrl,
 		CodeDirectory: getEnvOrDefault("CODE_DIRECTORY", "./code_storage"),
 		HTTPTimeout:   10 * time.Second,
 	}
