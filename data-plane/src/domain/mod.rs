@@ -8,3 +8,5 @@ pub mod job_state;
 pub mod runtime_states;
 
 pub mod globals;
+
+pub mod child_process;

@@ -1,3 +1,18 @@
-data-plane/target/*
+# Rust
+data-plane/target/
+
+# Go
 control-plane/coverage.out
-data-plane/coverage-html/*
+control-plane/cmd/main/code_storage/
+
+# Rust coverage
+data-plane/coverage-html/
+
+# Node.js / TypeScript
+client/node_modules/
+client/dist/
+client/coverage.out
+
+# Environment files
+.env
+.env.*

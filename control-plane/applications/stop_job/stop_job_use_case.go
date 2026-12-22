@@ -16,30 +16,37 @@ func NewStopJobUseCase(
 	dataPlane application.IDataPlane,
 	codeRepo repository.ICodeRepository,
 ) *StopJobUseCase {
-	return &StopJobUseCase{serviceRepo: serviceRepo, dataPlane: dataPlane, codeRepo: codeRepo}
+	return &StopJobUseCase{
+		serviceRepo: serviceRepo,
+		dataPlane:   dataPlane,
+		codeRepo:    codeRepo,
+	}
 }
 
 func (s *StopJobUseCase) Execute(request StopJobRequest) StopJobResponse {
-	// send delete signal to data plane
+	// Send delete signal to data plane
 	err := s.dataPlane.DeleteJob(request.JobID)
 	if err != nil {
-		return StopJobResponseError(err.Error())
+		return StopJobResponseError(err, StopJobDataPlaneFailed)
 	}
 
-	// get the path
+	// Retrieve the service
 	job, err := s.serviceRepo.Get(request.JobID)
 	if err != nil {
-		return StopJobResponseError(err.Error())
+		return StopJobResponseError(err, StopJobServiceRetrievalFailed)
 	}
+
+	// Delete the code
 	err = s.codeRepo.Delete(job.App.CodePath)
 	if err != nil {
-		return StopJobResponseError(err.Error())
+		return StopJobResponseError(err, StopJobCodeDeletionFailed)
 	}
-	// delete repo
+
+	// Delete the service
 	err = s.serviceRepo.Delete(request.JobID)
 	if err != nil {
-		return StopJobResponseError(err.Error())
+		return StopJobResponseError(err, StopJobServiceDeletionFailed)
 	}
-	// return response
+
 	return StopJobResponseSuccess()
 }

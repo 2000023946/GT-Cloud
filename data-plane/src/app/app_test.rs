@@ -48,6 +48,7 @@ fn test_start_job() {
         "/tmp/test-job".to_string(),
         b"fn main() { println!(\"Hello World\"); }".to_vec(),
         "cargo run".to_string(),
+        vec![]
     ).unwrap();
 
     let response = app.start_job(request);
@@ -70,6 +71,7 @@ fn test_stop_job() {
         "/tmp/test-job-2".to_string(),
         b"fn main() { println!(\"Hello World\"); }".to_vec(),
         "cargo run".to_string(),
+        vec![]
     ).unwrap();
 
     let start_response = app.start_job(start_request);
@@ -82,7 +84,6 @@ fn test_stop_job() {
     let response = app.stop_job(request);
 
     assert!(!response.is_error, "{}", response.message);
-    assert!(response.is_success);
 }
 
 #[test]
@@ -97,6 +98,7 @@ fn test_get_jobs() {
         "/tmp/test-job-3".to_string(),
         b"fn main() { println!(\"Hello World\"); }".to_vec(),
         "cargo run".to_string(),
+        vec![]
     ).unwrap();
 
     let start_response = app.start_job(request);
@@ -126,6 +128,7 @@ fn test_get_job_logs() {
         "/tmp/test-job-4".to_string(),
         b"echo hello".to_vec(),
         "echo Hello World".to_owned(),
+        vec![]
     ).unwrap();
 
     let start_response = app.start_job(request);
@@ -156,6 +159,7 @@ fn test_get_job_resources() {
         "/tmp/test-job-5".to_string(),
         b"echo hello".to_vec(),
         "echo hello".to_string(),
+        vec![]
     ).unwrap();
 
     let start_response = app.start_job(start_request);

@@ -30,8 +30,16 @@ func TestGetJobResourcesUseCase_Create(t *testing.T) {
 			t.Fatal("expected error response")
 		}
 
-		if response.Message == "" {
-			t.Fatal("expected error message")
+		if response.Message != "job not found" {
+			t.Errorf("expected message %q, got %q", "job not found", response.Message)
+		}
+
+		if response.ErrorType != GetJobResourcesServiceRetrievalFailed {
+			t.Errorf(
+				"expected error type %q, got %q",
+				GetJobResourcesServiceRetrievalFailed,
+				response.ErrorType,
+			)
 		}
 
 		if dataPlane.GetJobResourcesMethod.CallCount != 0 {
@@ -64,8 +72,20 @@ func TestGetJobResourcesUseCase_Create(t *testing.T) {
 			t.Fatal("expected error response")
 		}
 
-		if response.Message == "" {
-			t.Fatal("expected error message")
+		if response.Message != "failed to retrieve resources" {
+			t.Errorf(
+				"expected message %q, got %q",
+				"failed to retrieve resources",
+				response.Message,
+			)
+		}
+
+		if response.ErrorType != GetJobResourcesDataPlaneFailed {
+			t.Errorf(
+				"expected error type %q, got %q",
+				GetJobResourcesDataPlaneFailed,
+				response.ErrorType,
+			)
 		}
 
 		if dataPlane.GetJobResourcesMethod.CallCount != 1 {
@@ -81,7 +101,13 @@ func TestGetJobResourcesUseCase_Create(t *testing.T) {
 
 	t.Run("successful resource retrieval", func(t *testing.T) {
 		repo := &service_repository.MockServiceRepository{}
-		repo.GetMethod.ReturnValue = service.Service{ID: "job-123"}
+		repo.GetMethod.ReturnValue = service.Service{
+			ID: "job-123",
+			Resources: resource.Resource{
+				CPU:    4,
+				Memory: 1024,
+			},
+		}
 
 		dataPlane := &data_plane.MockDataPlane{}
 		dataPlane.GetJobResourcesMethod.ReturnValue = resource.Resource{
@@ -106,12 +132,24 @@ func TestGetJobResourcesUseCase_Create(t *testing.T) {
 			t.Errorf("expected empty message, got %q", response.Message)
 		}
 
+		if response.ErrorType != "" {
+			t.Errorf("expected empty ErrorType, got %q", response.ErrorType)
+		}
+
 		if response.CpuUsed != 2.5 {
 			t.Errorf("expected CpuUsed 2.5, got %v", response.CpuUsed)
 		}
 
 		if response.MemoryUsed != 512 {
 			t.Errorf("expected MemoryUsed 512, got %v", response.MemoryUsed)
+		}
+
+		if response.CpuMax != 4 {
+			t.Errorf("expected CpuMax 4, got %v", response.CpuMax)
+		}
+
+		if response.MemoryMax != 1024 {
+			t.Errorf("expected MemoryMax 1024, got %v", response.MemoryMax)
 		}
 
 		if dataPlane.GetJobResourcesMethod.CallCount != 1 {
@@ -145,6 +183,7 @@ func TestNewGetJobResourcesUseCase_WiresDependencies(t *testing.T) {
 	if useCase.service_repository != repo {
 		t.Errorf("expected service repository to be wired")
 	}
+
 	if useCase.data_plane != dataPlane {
 		t.Errorf("expected data plane to be wired")
 	}

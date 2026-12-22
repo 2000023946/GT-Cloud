@@ -7,8 +7,8 @@ import (
 )
 
 type Resource struct {
-	CPU    float32
-	Memory float32
+	CPU    float32 `json:"cpu"`
+	Memory float32 `json:"memory"`
 }
 
 func NewResource(cpu float32, memory float32) (*Resource, error) {

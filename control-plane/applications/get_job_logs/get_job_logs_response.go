@@ -1,16 +1,38 @@
 package get_job_logs
 
+type GetJobLogsErrorType string
+
+const (
+	GetJobLogsValidationFailed GetJobLogsErrorType = "VALIDATION_FAILED"
+	GetJobLogsDataPlaneFailed  GetJobLogsErrorType = "DATA_PLANE_FAILED"
+)
+
 type GetJobLogsResponse struct {
-	isError bool
-	Message string
-	stdout  string
-	stderr  string
+	IsError   bool
+	Message   string
+	Stdout    string
+	Stderr    string
+	ErrorType GetJobLogsErrorType
 }
 
 func GetJobLogsResponseSuccess(stdout string, stderr string) GetJobLogsResponse {
-	return GetJobLogsResponse{stdout: stdout, stderr: stderr, Message: "", isError: false}
+	return GetJobLogsResponse{
+		Stdout:  stdout,
+		Stderr:  stderr,
+		Message: "",
+		IsError: false,
+	}
 }
 
-func GetJobLogsResponseError(message string) GetJobLogsResponse {
-	return GetJobLogsResponse{isError: true, Message: message, stdout: "", stderr: ""}
+func GetJobLogsResponseError(
+	message string,
+	errorType GetJobLogsErrorType,
+) GetJobLogsResponse {
+	return GetJobLogsResponse{
+		IsError:   true,
+		Message:   message,
+		Stdout:    "",
+		Stderr:    "",
+		ErrorType: errorType,
+	}
 }

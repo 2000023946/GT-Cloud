@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	code_directory "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/code_directory/real"
 	code "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/code_repository/real"
 	worker "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/data_plane/real"
 	disk "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/disk_manager/real"
@@ -56,7 +57,7 @@ func New(config Config) (*Infrastructure, error) {
 		return nil, fmt.Errorf("bootstrap: resolve code directory: %w", err)
 	}
 
-	if err := createCodeDirectory(root, localDirectoryFS{}); err != nil {
+	if err := code_directory.CreateCodeDirectory(root, code_directory.LocalDirectoryFS{}); err != nil {
 		return nil, fmt.Errorf("bootstrap: initialize code directory %q: %w", root, err)
 	}
 	diskManager := &disk.DiskManager{}
@@ -65,7 +66,7 @@ func New(config Config) (*Infrastructure, error) {
 	client := &http.Client{Transport: transport, Timeout: config.HTTPTimeout}
 	httpAdapter := httpadapter.New(diskManager, client)
 	return &Infrastructure{
-		dataPlane:         worker.New(strings.TrimRight(endpoint.String(), "/"), jsonAdapter, httpAdapter),
+		dataPlane:         worker.New(strings.TrimRight(endpoint.String(), "/"), jsonAdapter, httpAdapter, diskManager),
 		serviceRepository: services.NewServiceRepository(),
 		codeRepository:    code.New(diskManager, root),
 		transport:         transport,

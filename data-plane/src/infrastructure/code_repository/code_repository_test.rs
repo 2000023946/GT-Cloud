@@ -1,105 +1,74 @@
+use crate::{
+    infrastructure::{
+        code_repository::code_repository::CodeRepository,
+        file_system::mock_file_system::MockFileSystem,
+    },
+    ports::{
+        i_code_repository::{CodeRepositoryError, ICodeRepository},
+        i_file_system::FileSystemError,
+    },
+};
 
-#[cfg(test)]
-mod tests {
-    use crate::infrastructure::code_repository::code_repository::CodeRepository;
-    use super::*;
-    use std::{fs, path::PathBuf};
-    use crate::ports::i_code_repository::ICodeRepository;
-    fn test_path(name: &str) -> String {
-        let mut path = std::env::temp_dir();
-        path.push(format!("code_repository_test_{}_{}", std::process::id(), name));
-        path.to_string_lossy().to_string()
-    }
+#[test]
+fn create_succeeds() {
+    let repository = CodeRepository::new(MockFileSystem::new());
 
-    #[test]
-    fn test_create_file() {
-        let repository = CodeRepository::new();
-        let path = test_path("create_file.bin");
-        let code: Vec<u8> = vec![10, 20, 30, 40, 50];
+    let result = repository.create(
+        b"fn main() {}".to_vec(),
+        "/mock/code.rs".to_string(),
+        "job-123".to_string(),
+    );
 
-        let result = repository.create(code.clone(), path.clone());
+    assert!(result.is_ok());
+}
 
-        assert!(result.is_ok());
-        assert!(std::path::Path::new(&path).exists());
+#[test]
+fn create_fails_when_file_write_fails() {
+    let file_system = MockFileSystem {
+        fail_write_file: true,
+        ..Default::default()
+    };
 
-        let saved_code = fs::read(&path).expect("Failed to read created file");
-        assert_eq!(saved_code, code);
+    let repository = CodeRepository::new(file_system);
 
-        fs::remove_file(&path).expect("Failed to delete test file");
-        assert!(!std::path::Path::new(&path).exists());
-    }
+    let result = repository.create(
+        b"fn main() {}".to_vec(),
+        "/mock/code.rs".to_string(),
+        "job-123".to_string(),
+    );
 
-    #[test]
-    fn test_create_empty_file() {
-        let repository = CodeRepository::new();
-        let path = test_path("empty_file.bin");
+    assert!(matches!(
+        result,
+        Err(CodeRepositoryError::FileCreationFailed(
+            FileSystemError::Other(_)
+        ))
+    ));
+}
 
-        let result = repository.create(vec![], path.clone());
+#[test]
+fn delete_succeeds() {
+    let repository = CodeRepository::new(MockFileSystem::new());
 
-        assert!(result.is_ok());
-        assert!(std::path::Path::new(&path).exists());
+    let result = repository.delete("/mock/job-directory".to_string());
 
-        let saved_code = fs::read(&path).expect("Failed to read created file");
-        assert!(saved_code.is_empty());
+    assert!(result.is_ok());
+}
 
-        fs::remove_file(&path).expect("Failed to delete test file");
-    }
+#[test]
+fn delete_fails_when_recursive_directory_removal_fails() {
+    let file_system = MockFileSystem {
+        fail_remove_directory_all: true,
+        ..Default::default()
+    };
 
-    #[test]
-    fn test_create_overwrites_existing_file() {
-        let repository = CodeRepository::new();
-        let path = test_path("overwrite.bin");
+    let repository = CodeRepository::new(file_system);
 
-        let original_code = vec![1, 2, 3];
-        let updated_code = vec![4, 5, 6, 7];
+    let result = repository.delete("/mock/job-directory".to_string());
 
-        repository.create(original_code, path.clone()).unwrap();
-        repository.create(updated_code.clone(), path.clone()).unwrap();
-
-        let saved_code = fs::read(&path).expect("Failed to read updated file");
-        assert_eq!(saved_code, updated_code);
-
-        fs::remove_file(&path).expect("Failed to delete test file");
-    }
-
-    #[test]
-    fn test_delete_directory() {
-        let repository = CodeRepository::new();
-        let path = test_path("delete_directory");
-
-        fs::create_dir_all(&path).expect("Failed to create test directory");
-
-        let file_path = PathBuf::from(&path).join("code.bin");
-        fs::write(&file_path, vec![1, 2, 3]).expect("Failed to create test file");
-
-        let result = repository.delete(path.clone());
-
-        assert!(result.is_ok());
-        assert!(!std::path::Path::new(&path).exists());
-    }
-
-    #[test]
-    fn test_delete_missing_directory() {
-        let repository = CodeRepository::new();
-        let path = test_path("missing_directory");
-
-        let result = repository.delete(path);
-
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_create_invalid_path_returns_error() {
-        let repository = CodeRepository::new();
-
-        // A directory cannot be used as the destination file.
-        let directory = test_path("invalid_destination");
-        fs::create_dir_all(&directory).expect("Failed to create test directory");
-
-        let result = repository.create(vec![1, 2, 3], directory.clone());
-
-        assert!(result.is_err());
-
-        fs::remove_dir_all(&directory).expect("Failed to clean up test directory");
-    }
+    assert!(matches!(
+        result,
+        Err(CodeRepositoryError::FileDeletionFailed(
+            FileSystemError::Other(_)
+        ))
+    ));
 }

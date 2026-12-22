@@ -23,7 +23,10 @@ func TestGetJobsUseCase_DataPlaneError(t *testing.T) {
 	}
 
 	got := useCase.Execute()
-	want := GetJobsResponseError(dataPlaneErr.Error())
+	want := GetJobsResponseError(
+		dataPlaneErr.Error(),
+		GetJobsDataPlaneFailed,
+	)
 
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("execute() = %+v, want %+v", got, want)
@@ -58,7 +61,10 @@ func TestGetJobsUseCase_RepositoryError(t *testing.T) {
 	}
 
 	got := useCase.Execute()
-	want := GetJobsResponseError(repoErr.Error())
+	want := GetJobsResponseError(
+		repoErr.Error(),
+		GetJobsServiceSynchronizationFailed,
+	)
 
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("execute() = %+v, want %+v", got, want)
@@ -132,6 +138,7 @@ func TestNewGetJobsUseCase_WiresDependencies(t *testing.T) {
 	if useCase.serviceRepo != repo {
 		t.Errorf("expected service repository to be wired")
 	}
+
 	if useCase.dataPlane != dataPlane {
 		t.Errorf("expected data plane to be wired")
 	}

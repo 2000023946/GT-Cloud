@@ -5,7 +5,7 @@ mod tests {
             app::App,
             job::{Job, JobStatus},
             resource::Resource,
-        }, infrastructure::runtime::runtime_facade::runtime_facade::{self, RuntimeFacade}, ports::runtime::Runtime,
+        }, infrastructure::{file_system::real_file_system::RealFileSystem, process_spawner::linux_process_spawner::LinuxProcessSpawner, runtime::runtime_facade::runtime_facade::RuntimeFacade, stop_runtime_adapter::linux_stop_runtime_adapter::LinuxStopRuntimeOsAdapter, working_directory_manager::working_directory_manager::WorkingDirectoryManager}, ports::runtime::Runtime,
     };
 
     fn create_test_job() -> Job {
@@ -28,7 +28,12 @@ mod tests {
 
     #[test]
     fn test_runtime_handles_external_process_termination() {
-        let facade = RuntimeFacade::new();
+        let facade = RuntimeFacade::new(
+
+            WorkingDirectoryManager::new(RealFileSystem),
+            LinuxProcessSpawner::new(),
+            LinuxStopRuntimeOsAdapter::new(),
+        );
         let job = create_test_job();
 
         // 1. Configure the job.

@@ -1,29 +1,76 @@
-use std::fs;
+use crate::ports::i_code_repository::{
+    ICodeRepository,
+    CodeRepositoryError,
+};
+use crate::ports::i_file_system::IFileSystem;
 
-use crate::ports::i_code_repository::ICodeRepository;
-pub struct CodeRepository {
+use std::path::Path;
 
+pub struct CodeRepository<T: IFileSystem> {
+    file_system: T,
 }
 
-impl CodeRepository {
-    pub fn new() -> Self {
-        Self{}
+impl<T: IFileSystem> CodeRepository<T> {
+    pub fn new(file_system: T) -> Self {
+        Self { file_system }
     }
 }
 
-impl ICodeRepository for  CodeRepository {
+impl<T: IFileSystem> ICodeRepository for CodeRepository<T> {
+    fn create(
+        &self,
+        code: Vec<u8>,
+        path: String,
+        job_id: String,
+    ) -> Result<(), CodeRepositoryError> {
+        let file_name = Path::new(&path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| {
+                CodeRepositoryError::FileCreationFailed(
+                    // Replace with your appropriate FileSystemError variant.
+                    todo!()
+                )
+            })?;
 
-    fn create(&self, code: Vec<u8>, path: String) -> Result<(), String> {
-        // save code file to disk on path
-        match fs::write(path, code) {
-            Ok(_) => {return Ok(())},
-            Err(error) => {return Err(error.to_string())}
+        let destination_path = format!(
+            "{}/{}/{}",
+            crate::domain::globals::globals::WORKING_DIRECTORY_ROOT
+                .trim_end_matches('/'),
+            job_id,
+            file_name
+        );
+
+        println!(
+            "[CodeRepository] Creating file at: {}",
+            destination_path
+        );
+        println!(
+            "[CodeRepository] File contents length: {} bytes",
+            code.len()
+        );
+
+        match self.file_system.write_file(&destination_path, &code) {
+            Ok(()) => {
+                println!("[CodeRepository] File created successfully.");
+                Ok(())
+            }
+            Err(err) => {
+                println!(
+                    "[CodeRepository] File creation failed: {:?}",
+                    err
+                );
+                Err(CodeRepositoryError::FileCreationFailed(err))
+            }
         }
     }
-    fn delete(&self, path: String) -> Result<(), String> {
-        match fs::remove_dir_all(path).map_err(|e| e.to_string()) {
-            Ok(_) => {return Ok(())},
-            Err(error) => {return Err(error.to_string())}
-        }
+
+    fn delete(
+        &self,
+        path: String,
+    ) -> Result<(), CodeRepositoryError> {
+        self.file_system
+            .remove_directory_all(&path)
+            .map_err(CodeRepositoryError::FileDeletionFailed)
     }
 }

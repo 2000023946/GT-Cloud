@@ -1,9 +1,32 @@
+
+use serde::{Deserialize, Serialize};
+
 use crate::{
-    infrastructure::runtime::{
-        states::runtime_state::RuntimeState,
-        stop_runtime::stop_runtime_os_adapter::StopRuntimeOsAdapter,
-    },
+    infrastructure::runtime::states::runtime_state::RuntimeState,
+    ports::i_stop_runtime_os_adapter::StopRuntimeOsAdapter,
 };
+
+#[derive(Debug, Serialize, Deserialize)]
+pub enum StopRuntimeError {
+    ProcessNotFound(String),
+    ProcessIdNotFound(String),
+    InvalidProcessId(String),
+
+    SignalPermissionDenied {
+        pid: i32,
+    },
+    SignalFailed {
+        pid: i32,
+        error: String,
+    },
+    WaitFailed {
+        pid: i32,
+        error: String,
+    },
+    ProcessTerminationTimedOut {
+        pid: i32,
+    },
+}
 
 pub struct StopRuntime<A: StopRuntimeOsAdapter> {
     pub(crate) os_adapter: A,
@@ -18,7 +41,7 @@ impl<A: StopRuntimeOsAdapter> StopRuntime<A> {
         &self,
         state: &RuntimeState,
         job_id: String,
-    ) -> Result<(), String> {
+    ) -> Result<(), StopRuntimeError> {
         let pid = self.resolve_process_id(state, &job_id)?;
 
         // Request graceful termination.
@@ -26,7 +49,7 @@ impl<A: StopRuntimeOsAdapter> StopRuntime<A> {
             return Ok(());
         }
 
-        // Wait for graceful termination before forcing the process to stop.
+        // Wait for graceful termination.
         if self.wait_for_process_termination(pid, 2)? {
             return Ok(());
         }
@@ -36,40 +59,40 @@ impl<A: StopRuntimeOsAdapter> StopRuntime<A> {
             return Ok(());
         }
 
-        // Fail if the process remains alive after SIGKILL.
+        // Confirm termination after SIGKILL.
         self.confirm_process_termination(pid, 2)?;
 
         Ok(())
     }
 
-    fn resolve_process_id(
+    pub fn resolve_process_id(
         &self,
         state: &RuntimeState,
         job_id: &str,
-    ) -> Result<libc::pid_t, String> {
+    ) -> Result<libc::pid_t, StopRuntimeError> {
         let process = state
             .get_process(job_id)
-            .ok_or_else(|| format!("No process found for job {}", job_id))?;
+            .ok_or_else(|| {
+                StopRuntimeError::ProcessNotFound(job_id.to_string())
+            })?;
 
         let pid = process
             .pid
-            .ok_or_else(|| format!("No PID found for job {}", job_id))?;
+            .ok_or_else(|| {
+                StopRuntimeError::ProcessIdNotFound(job_id.to_string())
+            })?;
 
         libc::pid_t::try_from(pid)
-            .map_err(|_| format!("Invalid PID for job {}", job_id))
+            .map_err(|_| StopRuntimeError::InvalidProcessId(job_id.to_string()))
     }
 
-    /// Sends a signal to the process.
-    ///
-    /// Returns:
-    /// - Ok(true) if the process no longer exists.
-    /// - Ok(false) if the signal was sent successfully.
-    /// - Err(error) if signaling failed.
+    /// Returns true if the process no longer exists.
+    /// Returns false if the signal was sent successfully.
     pub fn send_signal(
         &self,
         pid: libc::pid_t,
         signal: libc::c_int,
-    ) -> Result<bool, String> {
+    ) -> Result<bool, StopRuntimeError> {
         let result = self.os_adapter.kill(pid, signal);
 
         if result != -1 {
@@ -81,15 +104,16 @@ impl<A: StopRuntimeOsAdapter> StopRuntime<A> {
         match error.raw_os_error() {
             Some(libc::ESRCH) => Ok(true),
 
-            Some(libc::EPERM) => Err(format!(
-                "Permission denied when signaling process {}",
-                pid
-            )),
+            Some(libc::EPERM) => {
+                Err(StopRuntimeError::SignalPermissionDenied {
+                    pid,
+                })
+            }
 
-            _ => Err(format!(
-                "Failed to signal process {}: {}",
-                pid, error
-            )),
+            _ => Err(StopRuntimeError::SignalFailed {
+                pid,
+                error: error.to_string(),
+            }),
         }
     }
 
@@ -98,7 +122,7 @@ impl<A: StopRuntimeOsAdapter> StopRuntime<A> {
         &self,
         pid: libc::pid_t,
         timeout_secs: u64,
-    ) -> Result<bool, String> {
+    ) -> Result<bool, StopRuntimeError> {
         let start_time = std::time::Instant::now();
         let timeout = std::time::Duration::from_secs(timeout_secs);
 
@@ -120,10 +144,10 @@ impl<A: StopRuntimeOsAdapter> StopRuntime<A> {
                     continue;
                 }
 
-                return Err(format!(
-                    "Failed to wait for process {}: {}",
-                    pid, error
-                ));
+                return Err(StopRuntimeError::WaitFailed {
+                    pid,
+                    error: error.to_string(),
+                });
             }
 
             self.os_adapter
@@ -133,19 +157,17 @@ impl<A: StopRuntimeOsAdapter> StopRuntime<A> {
         Ok(false)
     }
 
-    /// Waits for termination after SIGKILL and reports failure on timeout.
+    /// Confirms termination after SIGKILL.
     pub fn confirm_process_termination(
         &self,
         pid: libc::pid_t,
         timeout_secs: u64,
-    ) -> Result<(), String> {
-        match self.wait_for_process_termination(pid, timeout_secs) {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(format!(
-                "Failed to terminate process with PID {}",
-                pid
-            )),
-            Err(error) => Err(error),
+    ) -> Result<(), StopRuntimeError> {
+        match self.wait_for_process_termination(pid, timeout_secs)? {
+            true => Ok(()),
+            false => Err(
+                StopRuntimeError::ProcessTerminationTimedOut { pid },
+            ),
         }
     }
 }

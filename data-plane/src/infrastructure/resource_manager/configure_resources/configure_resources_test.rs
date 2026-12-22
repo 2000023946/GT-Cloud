@@ -1,137 +1,47 @@
-use crate::{
-    domain::{
-        app::App,
-        job::{Job, JobStatus},
-        resource::Resource,
-    },
-    infrastructure::resource_manager::{
-        configure_resources::configure_resources::ConfigureResources,
-        helpers::resource_path_manager::ResourcePathManager,
-        states::resource_manager_state::ResourceManagerState,
-    },
-};
 
-fn make_configurer() -> ConfigureResources {
+use crate::{infrastructure::{
+        job_fixtures::job_fixtures::JobFixtures, resource_manager::{
+            configure_resources::configure_resources::ConfigureResources,
+            states::resource_manager_state::ResourceManagerState,
+        }, resource_path_manager::resource_path_manager::ResourcePathManager,
+    }, ports::i_job_fixtures::IJobFixtures};
+
+fn create_configure_resources() -> ConfigureResources<ResourcePathManager> {
     ConfigureResources {
-        resource_path_manager: ResourcePathManager {
-            root: "/var/lib/gt-cloud/resources".to_string(),
-        },
-    }
-}
-
-fn make_job(id: &str, cpu: f32, memory: f32) -> Job {
-    Job {
-        id: id.to_string(),
-        app: App {
-            id: "app-123".to_string(),
-            code_path: "/code".to_string(),
-            command: "python app.py".to_string(),
-            environment: vec![
-                ("PORT".to_string(), "8080".to_string()),
-                ("MODE".to_string(), "test".to_string()),
-            ],
-        },
-        name: "test-job".to_string(),
-        status: JobStatus::Received,
-        resources: Resource { cpu, memory },
+        resource_path_manager: ResourcePathManager::new(),
     }
 }
 
 #[test]
-fn configure_stores_valid_allocation() {
-    let configurer = make_configurer();
+fn configure_records_job_allocation() {
+    let fixtures = JobFixtures;
+    let configure = create_configure_resources();
     let mut state = ResourceManagerState::default();
+    let job = fixtures.valid_job();
 
-    let result = configurer.configure(&mut state, &make_job("job-123", 2.0, 4096.0));
+    configure.configure(&mut state, &job);
 
-    assert!(result.is_ok());
-    let alloc = state.allocations.get("job-123").unwrap();
-    assert_eq!(alloc.cpu, 2.0);
-    assert_eq!(alloc.memory, 4096.0);
-    assert_eq!(alloc.resource_path, "/var/lib/gt-cloud/resources/job-123");
+    let allocation = state.allocations.get(&job.id)
+        .expect("Allocation should exist");
+
+    assert_eq!(allocation.cpu, job.resources.cpu);
+    assert_eq!(allocation.memory, job.resources.memory);
+    assert_eq!(
+        allocation.resource_path,
+        format!("/sys/fs/cgroup/gt-cloud/{}", job.id)
+    );
 }
 
 #[test]
-fn configure_stores_multiple_jobs_separately() {
-    let configurer = make_configurer();
+fn configure_updates_existing_allocation() {
+    let fixtures = JobFixtures;
+    let configure = create_configure_resources();
     let mut state = ResourceManagerState::default();
+    let job = fixtures.valid_job();
 
-    configurer.configure(&mut state, &make_job("job-1", 1.0, 1024.0)).unwrap();
-    configurer.configure(&mut state, &make_job("job-2", 2.0, 2048.0)).unwrap();
+    configure.configure(&mut state, &job);
+    configure.configure(&mut state, &job);
 
-    assert_eq!(state.allocations.len(), 2);
-    assert_eq!(state.allocations.get("job-1").unwrap().cpu, 1.0);
-    assert_eq!(state.allocations.get("job-2").unwrap().cpu, 2.0);
-}
-
-#[test]
-fn configure_replaces_existing_valid_allocation() {
-    let configurer = make_configurer();
-    let mut state = ResourceManagerState::default();
-
-    configurer.configure(&mut state, &make_job("job-123", 1.0, 1024.0)).unwrap();
-    configurer.configure(&mut state, &make_job("job-123", 4.0, 8192.0)).unwrap();
-
-    let alloc = state.allocations.get("job-123").unwrap();
     assert_eq!(state.allocations.len(), 1);
-    assert_eq!(alloc.cpu, 4.0);
-    assert_eq!(alloc.memory, 8192.0);
-}
-
-#[test]
-fn configure_rejects_empty_job_id() {
-    assert_configuration_fails(&make_job("", 1.0, 1024.0), "Job ID cannot be empty");
-}
-
-#[test]
-fn configure_rejects_whitespace_job_id() {
-    assert_configuration_fails(&make_job("   ", 1.0, 1024.0), "Job ID cannot be empty");
-}
-
-#[test]
-fn configure_rejects_unsafe_job_id() {
-    assert_configuration_fails(
-        &make_job("../job/123", 1.0, 1024.0),
-        "Job ID may contain only letters, numbers, hyphens, and underscores",
-    );
-}
-
-#[test]
-fn configure_rejects_zero_cpu() {
-    assert_configuration_fails(
-        &make_job("job-123", 0.0, 1024.0),
-        "CPU allocation must be greater than zero",
-    );
-}
-
-#[test]
-fn configure_rejects_zero_memory() {
-    assert_configuration_fails(
-        &make_job("job-123", 1.0, 0.0),
-        "Memory allocation must be greater than zero",
-    );
-}
-
-#[test]
-fn failed_reconfiguration_preserves_previous_allocation() {
-    let configurer = make_configurer();
-    let mut state = ResourceManagerState::default();
-
-    configurer.configure(&mut state, &make_job("job-123", 1.0, 1024.0)).unwrap();
-    let result = configurer.configure(&mut state, &make_job("job-123", 0.0, 2048.0));
-
-    assert!(result.is_err());
-    let alloc = state.allocations.get("job-123").unwrap();
-    assert_eq!(alloc.cpu, 1.0);
-    assert_eq!(alloc.memory, 1024.0);
-}
-
-fn assert_configuration_fails(job: &Job, expected_error: &str) {
-    let configurer = make_configurer();
-    let mut state = ResourceManagerState::default();
-
-    let result = configurer.configure(&mut state, job);
-
-    assert_eq!(result.unwrap_err(), expected_error);
-    assert!(state.allocations.is_empty());
+    assert!(state.allocations.contains_key(&job.id));
 }

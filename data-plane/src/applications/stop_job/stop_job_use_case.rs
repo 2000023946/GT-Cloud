@@ -1,13 +1,14 @@
+
 use std::sync::Arc;
 
 use crate::{
     applications::stop_job::{
         stop_job_request::StopJobRequest,
-        stop_job_response::StopJobResponse,
+        stop_job_response::{StopJobError, StopJobResponse},
     },
-    infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager,
     ports::{
         i_code_repository::ICodeRepository,
+        i_working_directory_manager::IWorkingDirectoryManager,
         resource_manager::ResourceManager,
         runtime::Runtime,
     },
@@ -17,21 +18,26 @@ pub struct StopJobUseCase<
     R: Runtime,
     RM: ResourceManager,
     C: ICodeRepository,
+    W: IWorkingDirectoryManager,
 > {
     pub runtime_manager: Arc<R>,
     pub resource_manager: Arc<RM>,
     pub code_repo: Arc<C>,
-    pub directory_manager: Arc<WorkingDirectoryManager>,
+    pub directory_manager: Arc<W>,
 }
 
-impl<R: Runtime, RM: ResourceManager, C: ICodeRepository>
-    StopJobUseCase<R, RM, C>
+impl<
+        R: Runtime,
+        RM: ResourceManager,
+        C: ICodeRepository,
+        W: IWorkingDirectoryManager,
+    > StopJobUseCase<R, RM, C, W>
 {
     pub fn new(
         runtime_manager: Arc<R>,
         resource_manager: Arc<RM>,
         code_repo: Arc<C>,
-        directory_manager: Arc<WorkingDirectoryManager>,
+        directory_manager: Arc<W>,
     ) -> Self {
         Self {
             runtime_manager,
@@ -42,34 +48,47 @@ impl<R: Runtime, RM: ResourceManager, C: ICodeRepository>
     }
 
     pub fn execute(&self, request: StopJobRequest) -> StopJobResponse {
-        match self.runtime_manager.stop(request.job_id.clone()) {
-            Ok(_) => {}
-            Err(err) => return StopJobResponse::error(err.to_string()),
+        // 1. Stop the runtime.
+        if let Err(error) =
+            self.runtime_manager.stop(request.job_id.clone())
+        {
+            return StopJobResponse::create_error(
+                StopJobError::RuntimeStopFailed(format!("{error:?}")),
+            );
         }
 
-        match self.runtime_manager.cleanup(request.job_id.clone()) {
-            Ok(_) => {}
-            Err(err) => return StopJobResponse::error(err.to_string()),
+        // 2. Clean up the runtime.
+        if let Err(error) =
+            self.runtime_manager.cleanup(request.job_id.clone())
+        {
+            return StopJobResponse::create_error(
+                StopJobError::RuntimeCleanupFailed(error),
+            );
         }
 
-        match self.resource_manager.stop(request.job_id.clone()) {
-            Ok(_) => {}
-            Err(err) => return StopJobResponse::error(err.to_string()),
+        // 3. Stop resource management.
+        if let Err(error) =
+            self.resource_manager.stop(request.job_id.clone())
+        {
+            return StopJobResponse::create_error(
+                StopJobError::ResourceStopFailed(format!("{error:?}")),
+            );
         }
 
-        match self.resource_manager.cleanup(request.job_id.clone()) {
-            Ok(_) => {}
-            Err(err) => return StopJobResponse::error(err.to_string()),
+
+        // 5. Delete the code directory.
+        let path = self
+            .directory_manager
+            .get_directory(&request.job_id);
+
+        if let Err(error) = self.code_repo.delete(path) {
+            return StopJobResponse::create_error(
+                StopJobError::CodeDeletionFailed(format!("{error:?}")),
+            );
         }
 
-        // Delete the code after the job has been stopped and cleaned up.
-        let path = self.directory_manager.get_directory(&request.job_id);
-
-        match self.code_repo.delete(path) {
-            Ok(_) => {}
-            Err(err) => return StopJobResponse::error(err.to_string()),
-        }
-
-        StopJobResponse::success()
+        StopJobResponse::create_success(
+            "Job successfully stopped!".to_string(),
+        )
     }
 }

@@ -1,269 +1,273 @@
+use std::sync::Arc;
 
-use super::*;
+use crate::{
+    applications::start_job::{
+        start_job_request::StartJobRequest,
+        start_job_response::StartJobError,
+        start_job_use_case::StartJobUseCase,
+    },
+    infrastructure::{
+        code_repository::mock_code_repository::MockCodeRepository,
+        resource_manager::mock::mock_resource_manager::MockResourceManager,
+        runtime::{
+            mock::mock_runtime::MockRuntime,
+            start_runtime::start_runtime::StartRuntimeError,
+        },
+    },
+    ports::{
+        resource_manager::ResourceManagerError,
+        runtime::RuntimeError,
+    },
+};
 
-use std::sync::{Arc, Mutex};
-
-use crate::applications::start_job::start_job_request::StartJobRequest;
-use crate::applications::start_job::start_job_use_case::StartJobUseCase;
-use crate::domain::job::Job;
-use crate::ports::i_code_repository::ICodeRepository;
-use crate::ports::resource_manager::ResourceManager;
-use crate::ports::runtime::Runtime;
-
-// Shared mock state
-#[derive(Clone)]
-struct MockControl {
-    events: Arc<Mutex<Vec<&'static str>>>,
-    fail_at: Option<&'static str>,
-}
-
-impl MockControl {
-    fn record(&self, event: &'static str) -> Result<(), String> {
-        self.events.lock().unwrap().push(event);
-
-        if self.fail_at == Some(event) {
-            return Err(format!("{} failed", event));
-        }
-
-        Ok(())
+fn create_request() -> StartJobRequest {
+    StartJobRequest {
+        id: "job-1".to_string(),
+        name: "Test Job".to_string(),
+        cpu: 1.0,
+        memory: 512.0,
+        path: "/tmp/job-1".to_string(),
+        file: vec![1, 2, 3],
+        command: "echo hello".to_string(),
+        environment: vec![],
     }
 }
 
-// Mock code repository
-struct MockCodeRepository {
-    control: MockControl,
-}
-
-impl ICodeRepository for MockCodeRepository {
-    fn create(&self, _code: Vec<u8>, _path: String) -> Result<(), String> {
-        self.control.record("repository.create")
-    }
-
-    fn delete(&self, _path: String) -> Result<(), String> {
-        Err("Not implemented".to_string())
-    }
-}
-
-// Mock resource manager
-struct MockResourceManager {
-    control: MockControl,
-}
-
-impl ResourceManager for MockResourceManager {
-    fn configure(&self, _job: &Job) -> Result<(), String> {
-        self.control.record("resource.configure")
-    }
-
-    fn start(&self, _job: &Job, _pid: u32) -> Result<(), String> {
-        self.control.record("resource.start")
-    }
-
-    fn cleanup(&self, _job: String) -> Result<(), String> {
-        Err("Not implemented".to_string())
-    }
-
-    fn stop(&self, _job: String) -> Result<(), String> {
-        Err("Not implemented".to_string())
-    }
-}
-
-// Mock runtime manager
-struct MockRuntimeManager {
-    control: MockControl,
-}
-
-impl Runtime for MockRuntimeManager {
-    fn configure(&self, _job: &Job) -> Result<(), String> {
-        self.control.record("runtime.configure")
-    }
-
-    fn start(&self, _job: &Job) -> Result<(), String> {
-        self.control.record("runtime.start")
-    }
-
-    fn get_pid(&self, _job: &Job) -> Result<u32, String> {
-        self.control.record("runtime.get_pid")?;
-        Ok(12345)
-    }
-
-    fn stop(&self, _job: String) -> Result<(), String> {
-        Err("Not implemented".to_string())
-    }
-
-    fn cleanup(&self, _job: String) -> Result<(), String> {
-        Err("Not implemented".to_string())
-    }
-
-    fn get_jobs(&self) -> Result<Vec<String>, String> {
-        Err("Not implemented".to_string())
-    }
-}
-
-// Create the use case with mock dependencies
-fn create_test_use_case(
-    fail_at: Option<&'static str>,
-) -> (
-    StartJobUseCase<
-        MockResourceManager,
-        MockRuntimeManager,
-        MockCodeRepository,
-    >,
-    Arc<Mutex<Vec<&'static str>>>,
+fn create_use_case_with_mocks() -> (
+    StartJobUseCase<MockResourceManager, MockRuntime, MockCodeRepository>,
+    Arc<MockResourceManager>,
+    Arc<MockRuntime>,
+    Arc<MockCodeRepository>,
 ) {
-    let events = Arc::new(Mutex::new(Vec::new()));
-
-    let control = MockControl {
-        events: Arc::clone(&events),
-        fail_at,
-    };
-
-    let resource_manager = Arc::new(MockResourceManager {
-        control: control.clone(),
-    });
-
-    let runtime_manager = Arc::new(MockRuntimeManager {
-        control: control.clone(),
-    });
-
-    let code_repository = Arc::new(MockCodeRepository {
-        control,
-    });
+    let resource_manager = Arc::new(MockResourceManager::new());
+    let runtime = Arc::new(MockRuntime::new());
+    let code_repository = Arc::new(MockCodeRepository::new());
 
     let use_case = StartJobUseCase::new(
+        Arc::clone(&resource_manager),
+        Arc::clone(&runtime),
+        Arc::clone(&code_repository),
+    );
+
+    (
+        use_case,
         resource_manager,
-        runtime_manager,
+        runtime,
         code_repository,
-    );
-
-    (use_case, events)
+    )
 }
 
-// Create a valid request
-fn create_test_request() -> StartJobRequest {
-    StartJobRequest {
-        id: "job-001".to_string(),
-        name: "test-job".to_string(),
-        cpu: 2.0,
-        memory: 512.0,
-        path: "/tmp/test".to_string(),
-        file: vec![1, 2, 3],
-        command: "python main.py".to_string(),
-    }
-}
-
-// Verify a failure and that execution stops at that point
-fn assert_failure(
-    fail_at: &'static str,
-    expected_events: Vec<&'static str>,
-) {
-    let (use_case, events) = create_test_use_case(Some(fail_at));
-
-    let response = use_case.start_job(create_test_request());
-
-    assert!(response.is_error);
-    assert_eq!(response.message, format!("{} failed", fail_at));
-
-    assert_eq!(
-        *events.lock().unwrap(),
-        expected_events
-    );
-}
+// SUCCESS
 
 #[test]
-fn test_start_job_repository_failure() {
-    assert_failure(
-        "repository.create",
-        vec!["repository.create"],
-    );
-}
+fn start_job_succeeds() {
+    let (use_case, resource_manager, runtime, _) =
+        create_use_case_with_mocks();
 
-#[test]
-fn test_start_job_resource_configuration_failure() {
-    assert_failure(
-        "resource.configure",
-        vec![
-            "repository.create",
-            "resource.configure",
-        ],
-    );
-}
-
-#[test]
-fn test_start_job_runtime_configuration_failure() {
-    assert_failure(
-        "runtime.configure",
-        vec![
-            "repository.create",
-            "resource.configure",
-            "runtime.configure",
-        ],
-    );
-}
-
-#[test]
-fn test_start_job_runtime_start_failure() {
-    assert_failure(
-        "runtime.start",
-        vec![
-            "repository.create",
-            "resource.configure",
-            "runtime.configure",
-            "runtime.start",
-        ],
-    );
-}
-
-#[test]
-fn test_start_job_get_pid_failure() {
-    assert_failure(
-        "runtime.get_pid",
-        vec![
-            "repository.create",
-            "resource.configure",
-            "runtime.configure",
-            "runtime.start",
-            "runtime.get_pid",
-        ],
-    );
-}
-
-#[test]
-fn test_start_job_resource_start_failure() {
-    assert_failure(
-        "resource.start",
-        vec![
-            "repository.create",
-            "resource.configure",
-            "runtime.configure",
-            "runtime.start",
-            "runtime.get_pid",
-            "resource.start",
-        ],
-    );
-}
-
-#[test]
-fn test_start_job_success() {
-    let (use_case, events) = create_test_use_case(None);
-
-    let response = use_case.start_job(create_test_request());
+    let response = use_case.start_job(create_request());
 
     assert!(!response.is_error);
+    assert_eq!(response.message, "Job successfully started!");
+    assert!(response.error.is_none());
 
-    assert_eq!(
-        response.message,
-        "Job successfully started!"
+    assert_eq!(*resource_manager.configure_calls.borrow(), 1);
+    assert_eq!(*resource_manager.start_calls.borrow(), 1);
+
+    assert_eq!(*runtime.configure_calls.borrow(), 1);
+    assert_eq!(*runtime.start_calls.borrow(), 1);
+    assert_eq!(*runtime.get_pid_calls.borrow(), 1);
+}
+
+// JOB CREATION
+
+#[test]
+fn start_job_fails_when_job_creation_fails() {
+    let (use_case, resource_manager, runtime, _) =
+        create_use_case_with_mocks();
+
+    let mut request = create_request();
+    request.id = "".to_string();
+
+    let response = use_case.start_job(request);
+
+    assert!(response.is_error);
+    assert!(matches!(
+        response.error,
+        Some(StartJobError::JobCreationFailed(_))
+    ));
+
+    assert_eq!(*resource_manager.configure_calls.borrow(), 0);
+    assert_eq!(*runtime.configure_calls.borrow(), 0);
+}
+
+// CODE REPOSITORY
+
+#[test]
+fn start_job_fails_when_code_repository_fails() {
+    let resource_manager = Arc::new(MockResourceManager::new());
+    let runtime = Arc::new(MockRuntime::new());
+
+    let mut failing_repository = MockCodeRepository::new();
+    failing_repository.fail_create = true;
+
+    let use_case = StartJobUseCase::new(
+        Arc::clone(&resource_manager),
+        Arc::clone(&runtime),
+        Arc::new(failing_repository),
     );
 
-    assert_eq!(
-        *events.lock().unwrap(),
-        vec![
-            "repository.create",
-            "resource.configure",
-            "runtime.configure",
-            "runtime.start",
-            "runtime.get_pid",
-            "resource.start",
-        ]
-    );
+    let response = use_case.start_job(create_request());
+
+    assert!(response.is_error);
+    assert!(matches!(
+        response.error,
+        Some(StartJobError::CodeRepositoryFailed(_))
+    ));
+
+    assert_eq!(*resource_manager.configure_calls.borrow(), 0);
+    assert_eq!(*resource_manager.start_calls.borrow(), 0);
+
+    assert_eq!(*runtime.configure_calls.borrow(), 0);
+    assert_eq!(*runtime.start_calls.borrow(), 0);
+    assert_eq!(*runtime.get_pid_calls.borrow(), 0);
+}
+
+// RESOURCE CONFIGURATION
+
+#[test]
+fn start_job_fails_when_resource_configuration_fails() {
+    let (use_case, resource_manager, runtime, _) =
+        create_use_case_with_mocks();
+
+    resource_manager.set_configure_results(vec![
+        Err(ResourceManagerError::StateLockPoisoned(
+            "Mock lock failure".to_string(),
+        )),
+    ]);
+
+    let response = use_case.start_job(create_request());
+
+    assert!(response.is_error);
+    assert!(matches!(
+        response.error,
+        Some(StartJobError::ResourceConfigurationFailed(_))
+    ));
+
+    assert_eq!(*resource_manager.configure_calls.borrow(), 1);
+    assert_eq!(*resource_manager.start_calls.borrow(), 0);
+
+    assert_eq!(*runtime.configure_calls.borrow(), 0);
+    assert_eq!(*runtime.start_calls.borrow(), 0);
+}
+
+// RUNTIME CONFIGURATION
+
+#[test]
+fn start_job_fails_when_runtime_configuration_fails() {
+    let (use_case, resource_manager, runtime, _) =
+        create_use_case_with_mocks();
+
+    runtime.set_configure_results(vec![
+        Err(RuntimeError::Start(
+            StartRuntimeError::ProcessStateNotFound,
+        )),
+    ]);
+
+    let response = use_case.start_job(create_request());
+
+    assert!(response.is_error);
+    assert!(matches!(
+        response.error,
+        Some(StartJobError::RuntimeConfigurationFailed(_))
+    ));
+
+    assert_eq!(*resource_manager.configure_calls.borrow(), 1);
+    assert_eq!(*resource_manager.start_calls.borrow(), 0);
+
+    assert_eq!(*runtime.configure_calls.borrow(), 1);
+    assert_eq!(*runtime.start_calls.borrow(), 0);
+}
+
+// RUNTIME START
+
+#[test]
+fn start_job_fails_when_runtime_start_fails() {
+    let (use_case, resource_manager, runtime, _) =
+        create_use_case_with_mocks();
+
+    runtime.set_start_results(vec![
+        Err(RuntimeError::Start(
+            StartRuntimeError::ProcessStateNotFound,
+        )),
+    ]);
+
+    let response = use_case.start_job(create_request());
+
+    assert!(response.is_error);
+    assert!(matches!(
+        response.error,
+        Some(StartJobError::RuntimeStartFailed(_))
+    ));
+
+    assert_eq!(*runtime.configure_calls.borrow(), 1);
+    assert_eq!(*runtime.start_calls.borrow(), 1);
+    assert_eq!(*runtime.get_pid_calls.borrow(), 0);
+
+    assert_eq!(*resource_manager.start_calls.borrow(), 0);
+}
+
+// PID RETRIEVAL
+
+#[test]
+fn start_job_fails_when_pid_retrieval_fails() {
+    let (use_case, resource_manager, runtime, _) =
+        create_use_case_with_mocks();
+
+    runtime.set_get_pid_results(vec![
+        Err("PID retrieval failed".to_string()),
+    ]);
+
+    let response = use_case.start_job(create_request());
+
+    assert!(response.is_error);
+    assert!(matches!(
+        response.error,
+        Some(StartJobError::GetPidFailed(message))
+            if message == "PID retrieval failed"
+    ));
+
+    assert_eq!(*runtime.configure_calls.borrow(), 1);
+    assert_eq!(*runtime.start_calls.borrow(), 1);
+    assert_eq!(*runtime.get_pid_calls.borrow(), 1);
+
+    assert_eq!(*resource_manager.start_calls.borrow(), 0);
+}
+
+// RESOURCE START
+
+#[test]
+fn start_job_fails_when_resource_start_fails() {
+    let (use_case, resource_manager, runtime, _) =
+        create_use_case_with_mocks();
+
+    resource_manager.set_start_results(vec![
+        Err(ResourceManagerError::StateLockPoisoned(
+            "Mock lock failure".to_string(),
+        )),
+    ]);
+
+    let response = use_case.start_job(create_request());
+
+    assert!(response.is_error);
+    assert!(matches!(
+        response.error,
+        Some(StartJobError::ResourceStartFailed(_))
+    ));
+
+    assert_eq!(*runtime.configure_calls.borrow(), 1);
+    assert_eq!(*runtime.start_calls.borrow(), 1);
+    assert_eq!(*runtime.get_pid_calls.borrow(), 1);
+
+    assert_eq!(*resource_manager.configure_calls.borrow(), 1);
+    assert_eq!(*resource_manager.start_calls.borrow(), 1);
 }

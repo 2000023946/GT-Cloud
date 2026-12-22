@@ -4,117 +4,27 @@ mod tests {
 
     use super::*;
 
-    use crate::{
-        bootstrap::bootstrap_use_case::BootstrapUseCase,
-        domain::job::Job,
-        infrastructure::runtime::helpers::working_directory_manager::WorkingDirectoryManager,
-        ports::{
-            i_code_repository::ICodeRepository,
-            i_logs_reader::ILogsReader,
-            i_resource_reader::IResourceReader,
-            resource_manager::ResourceManager,
-            runtime::Runtime,
-        },
-    };
+    use crate::{bootstrap::bootstrap_use_case::BootstrapUseCase, infrastructure::{
+        code_repository::mock_code_repository::MockCodeRepository, logs_reader::mock_logs_reader::MockLogsReader, resource_manager::mock::mock_resource_manager::MockResourceManager, resource_reader::mock_resource_reader::MockResourceReader, runtime::mock::mock_runtime::MockRuntime, working_directory_manager::mock_working_directory_manager::MockWorkingDirectoryManager,
+    }};
 
-    struct MockRuntime;
-
-    impl Runtime for MockRuntime {
-        fn configure(&self, _job: &Job) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn get_pid(&self, _job: &Job) -> Result<u32, String> {
-            Ok(12345)
-        }
-
-        fn start(&self, _job: &Job) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn stop(&self, _job_id: String) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn cleanup(&self, _job_id: String) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn get_jobs(&self) -> Result<Vec<String>, String> {
-            Ok(vec![])
-        }
-    }
-
-    struct MockResourceManager;
-
-    impl ResourceManager for MockResourceManager {
-        fn configure(&self, _job: &Job) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn start(&self, _job: &Job, _pid: u32) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn stop(&self, _job_id: String) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn cleanup(&self, _job_id: String) -> Result<(), String> {
-            Ok(())
-        }
-    }
-
-    struct MockCodeRepository;
-
-    impl ICodeRepository for MockCodeRepository {
-        fn create(&self, _code: Vec<u8>, _path: String) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn delete(&self, _path: String) -> Result<(), String> {
-            Ok(())
-        }
-    }
-
-    struct MockLogsReader;
-
-    impl ILogsReader for MockLogsReader {
-        fn read_stdout(&self, _path: String) -> Result<String, String> {
-            Ok(String::new())
-        }
-
-        fn read_stderr(&self, _path: String) -> Result<String, String> {
-            Ok(String::new())
-        }
-    }
-
-    struct MockResourceReader;
-
-    impl IResourceReader for MockResourceReader {
-        fn read_cpu(&self, _path: String) -> Result<f64, String> {
-            Ok(0.0)
-        }
-
-        fn read_memory(&self, _path: String) -> Result<f64, String> {
-            Ok(0.0)
-        }
-    }
-
-    fn create_bootstrap() -> BootstrapUseCase<
+    type TestBootstrap = BootstrapUseCase<
         MockResourceManager,
         MockRuntime,
         MockCodeRepository,
         MockLogsReader,
         MockResourceReader,
-    > {
+        MockWorkingDirectoryManager,
+    >;
+
+    fn create_bootstrap() -> TestBootstrap {
         BootstrapUseCase::new(
-            Arc::new(MockResourceManager),
-            Arc::new(MockRuntime),
-            Arc::new(MockCodeRepository),
-            Arc::new(MockLogsReader),
-            Arc::new(WorkingDirectoryManager::new()),
-            Arc::new(MockResourceReader),
+            Arc::new(MockResourceManager::new()),
+            Arc::new(MockRuntime::new()),
+            Arc::new(MockCodeRepository::new()),
+            Arc::new(MockLogsReader::new()),
+            Arc::new(MockWorkingDirectoryManager::new()),
+            Arc::new(MockResourceReader::new()),
         )
     }
 
@@ -178,27 +88,19 @@ mod tests {
     fn test_bootstrap_shares_logs_reader() {
         let bootstrap = create_bootstrap();
 
-        let logs_reader = Arc::clone(
-            &bootstrap.get_job_logs_use_case.logs_reader
+        assert_eq!(
+            Arc::strong_count(&bootstrap.get_job_logs_use_case.logs_reader),
+            1,
         );
-
-        assert!(Arc::ptr_eq(
-            &bootstrap.get_job_logs_use_case.logs_reader,
-            &logs_reader,
-        ));
     }
 
     #[test]
     fn test_bootstrap_shares_resource_reader() {
         let bootstrap = create_bootstrap();
 
-        let resource_reader = Arc::clone(
-            &bootstrap.get_job_resources_use_case.resource_reader
+        assert_eq!(
+            Arc::strong_count(&bootstrap.get_job_resources_use_case.resource_reader),
+            1,
         );
-
-        assert!(Arc::ptr_eq(
-            &bootstrap.get_job_resources_use_case.resource_reader,
-            &resource_reader,
-        ));
     }
 }

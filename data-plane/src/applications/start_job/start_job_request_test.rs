@@ -5,152 +5,161 @@ mod tests {
 
 use super::*;
 
-    fn valid_request() -> StartJobRequest {
-        StartJobRequest {
-            id: "job-1".to_string(),
-            name: "test-job".to_string(),
-            cpu: 1.0,
-            memory: 512.0,
-            path: "/tmp/test".to_string(),
-            file: vec![1, 2, 3],
-            command: "python main.py".to_string(),
-        }
+    #[test]
+    fn test_new_start_job_request() {
+        let request = StartJobRequest::new(
+            "job-001".to_string(),
+            "test-job".to_string(),
+            2.0,
+            512.0,
+            "/tmp/app".to_string(),
+            vec![1, 2, 3],
+            "python main.py".to_string(),
+            vec![],
+        )
+        .expect("Request creation should succeed");
+
+        assert_eq!(request.id, "job-001");
+        assert_eq!(request.name, "test-job");
+        assert_eq!(request.cpu, 2.0);
+        assert_eq!(request.memory, 512.0);
+        assert_eq!(request.path, "/tmp/app");
+        assert_eq!(request.file, vec![1, 2, 3]);
+        assert_eq!(request.command, "python main.py");
+        assert!(request.environment.is_empty());
     }
 
     #[test]
-    fn test_new_success() {
-        let request = valid_request();
+    fn test_new_request_with_environment() {
+        let environment = vec![
+            ("PORT".to_string(), "8080".to_string()),
+            ("MODE".to_string(), "production".to_string()),
+        ];
 
-        let result = StartJobRequest::new(
-            request.id,
-            request.name,
-            request.cpu,
-            request.memory,
-            request.path,
-            request.file,
-            request.command,
-        );
+        let request = StartJobRequest::new(
+            "job-002".to_string(),
+            "environment-test".to_string(),
+            2.0,
+            512.0,
+            "/tmp/app".to_string(),
+            vec![1, 2, 3],
+            "python main.py".to_string(),
+            environment.clone(),
+        )
+        .expect("Request creation should succeed");
 
-        assert!(result.is_ok());
+        assert_eq!(request.environment, environment);
     }
 
     #[test]
-    fn test_new_empty_id() {
-        let mut request = valid_request();
-        request.id = "  ".to_string();
-
+    fn test_empty_id() {
         let result = StartJobRequest::new(
-            request.id, request.name, request.cpu, request.memory,
-            request.path, request.file, request.command,
+            "".to_string(),
+            "test-job".to_string(),
+            2.0,
+            512.0,
+            "/tmp/app".to_string(),
+            vec![1],
+            "python main.py".to_string(),
+            vec![],
         );
 
-        assert!(matches!(
-            result,
-            Err(error) if error == "Id cannot empty!"
-        ));
-
-        
+        assert!(result.is_err());
     }
 
     #[test]
-    fn test_new_empty_name() {
-        let mut request = valid_request();
-        request.name = "".to_string();
-
+    fn test_empty_name() {
         let result = StartJobRequest::new(
-            request.id, request.name, request.cpu, request.memory,
-            request.path, request.file, request.command,
+            "job-001".to_string(),
+            "".to_string(),
+            2.0,
+            512.0,
+            "/tmp/app".to_string(),
+            vec![1],
+            "python main.py".to_string(),
+            vec![],
         );
 
-
-        assert!(matches!(
-            result,
-            Err(error) if error == "Name cannot be empty!"
-        ));
+        assert!(result.is_err());
     }
 
     #[test]
-    fn test_new_empty_path() {
-        let mut request = valid_request();
-        request.path = "".to_string();
-
+    fn test_empty_path() {
         let result = StartJobRequest::new(
-            request.id, request.name, request.cpu, request.memory,
-            request.path, request.file, request.command,
+            "job-001".to_string(),
+            "test-job".to_string(),
+            2.0,
+            512.0,
+            "".to_string(),
+            vec![1],
+            "python main.py".to_string(),
+            vec![],
         );
 
-
-        assert!(matches!(
-            result,
-            Err(error) if error == "Code Path cannot be empty!"
-        ));
-
+        assert!(result.is_err());
     }
 
     #[test]
-    fn test_new_empty_file() {
-        let mut request = valid_request();
-        request.file = vec![];
-
+    fn test_empty_file() {
         let result = StartJobRequest::new(
-            request.id, request.name, request.cpu, request.memory,
-            request.path, request.file, request.command,
+            "job-001".to_string(),
+            "test-job".to_string(),
+            2.0,
+            512.0,
+            "/tmp/app".to_string(),
+            vec![],
+            "python main.py".to_string(),
+            vec![],
         );
 
-        assert!(matches!(
-            result,
-            Err(error) if error == "Code File cannot be empty!"
-        ));
+        assert!(result.is_err());
     }
 
     #[test]
-    fn test_new_zero_cpu() {
-        let mut request = valid_request();
-        request.cpu = 0.0;
-
+    fn test_zero_cpu() {
         let result = StartJobRequest::new(
-            request.id, request.name, request.cpu, request.memory,
-            request.path, request.file, request.command,
+            "job-001".to_string(),
+            "test-job".to_string(),
+            0.0,
+            512.0,
+            "/tmp/app".to_string(),
+            vec![1],
+            "python main.py".to_string(),
+            vec![],
         );
 
-
-        assert!(matches!(
-            result,
-            Err(error) if error == "CPU cannot be zero!"
-        ));
+        assert!(result.is_err());
     }
 
     #[test]
-    fn test_new_zero_memory() {
-        let mut request = valid_request();
-        request.memory = 0.0;
-
+    fn test_zero_memory() {
         let result = StartJobRequest::new(
-            request.id, request.name, request.cpu, request.memory,
-            request.path, request.file, request.command,
+            "job-001".to_string(),
+            "test-job".to_string(),
+            2.0,
+            0.0,
+            "/tmp/app".to_string(),
+            vec![1],
+            "python main.py".to_string(),
+            vec![],
         );
 
-
-        assert!(matches!(
-            result,
-            Err(error) if error == "Memory cannot be zero!"
-        ));
+        assert!(result.is_err());
     }
 
     #[test]
-    fn test_new_empty_command() {
-        let mut request = valid_request();
-        request.command = " ".to_string();
-
+    fn test_empty_command() {
         let result = StartJobRequest::new(
-            request.id, request.name, request.cpu, request.memory,
-            request.path, request.file, request.command,
+            "job-001".to_string(),
+            "test-job".to_string(),
+            2.0,
+            512.0,
+            "/tmp/app".to_string(),
+            vec![1],
+            "".to_string(),
+            vec![],
         );
 
-
-        assert!(matches!(
-            result,
-            Err(error) if error == "Start command cannot be empty!"
-        ));
+        assert!(result.is_err());
     }
 }

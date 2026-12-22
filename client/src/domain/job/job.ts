@@ -1,7 +1,7 @@
-import { App } from "../app/app";
-import { JobStatus } from "./job_status";
-import { NetworkRule } from "../network/network_rule";
-import { Resource } from "../resource/resource";
+import { App } from "../app/app.js";
+import { JobStatus } from "./job_status.js";
+import { NetworkRule } from "../network/network_rule.js";
+import { Resource } from "../resource/resource.js";
 
 export interface Job {
     id: string;

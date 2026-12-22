@@ -67,7 +67,7 @@ mod tests {
 
         let manager = bootstrap.working_directory_manager();
 
-        assert_eq!(manager.root, "/tmp/working_directory");
+        assert_eq!(manager.root, "/app/GT-Cloud");
         assert!(Arc::ptr_eq(
             &manager,
             &bootstrap.working_directory_manager()

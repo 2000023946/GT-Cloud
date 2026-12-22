@@ -1,5 +1,5 @@
-import { Resource } from "../../domain/resource/resource";
-import { ControlPlane } from "../../ports/control_plane";
+import { Resource } from "../../domain/resource/resource.js";
+import { ControlPlane } from "../../ports/control_plane.js";
 
 export class GetJobResourceService {
     constructor(private readonly controlPlane: ControlPlane) {}

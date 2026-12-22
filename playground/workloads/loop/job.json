@@ -1,0 +1,14 @@
+{
+  "id": "job-102",
+  "app": {
+    "id": "loop",
+    "codePath": "../workloads/loop/loop.py",
+    "command": "python3 loop.py"
+  },
+  "status": "PENDING",
+  "resources": {
+    "cpu": 1,
+    "memory": 512
+  },
+  "network": []
+}

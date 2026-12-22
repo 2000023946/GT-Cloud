@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import process from "node:process";
-import { start } from "../bootstrap/bootstrap";
+import { start } from "../bootstrap/bootstrap.js";
 
 async function main() {
     const args = process.argv.slice(2);

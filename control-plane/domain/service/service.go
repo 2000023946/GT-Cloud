@@ -7,12 +7,12 @@ import (
 )
 
 type Service struct {
-	ID              string
-	Name            string
-	App             app.App
-	SystemID        string
-	DesiredReplicas int
-	Resources       resource.Resource
+	ID              string            `json:"id"`
+	Name            string            `json:"name"`
+	App             app.App           `json:"app"`
+	SystemID        string            `json:"system_id"`
+	DesiredReplicas int               `json:"desired_replicas"`
+	Resources       resource.Resource `json:"resources"`
 }
 
 func CreateService(newApp app.App, resources resource.Resource, name string) Service {

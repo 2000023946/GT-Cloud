@@ -10,14 +10,15 @@ import (
 
 func TestGetJobLogsUseCaseExecute(t *testing.T) {
 	tests := []struct {
-		name           string
-		request        GetJobLogsRequest
-		mockLogs       job_logs.JobLogs
-		mockError      error
-		expectedError  bool
-		expectedStdout string
-		expectedStderr string
-		expectCall     bool
+		name              string
+		request           GetJobLogsRequest
+		mockLogs          job_logs.JobLogs
+		mockError         error
+		expectedError     bool
+		expectedErrorType GetJobLogsErrorType
+		expectedStdout    string
+		expectedStderr    string
+		expectCall        bool
 	}{
 		{
 			name:    "successful execution",
@@ -30,17 +31,19 @@ func TestGetJobLogsUseCaseExecute(t *testing.T) {
 			expectedStdout: "Job started",
 		},
 		{
-			name:          "invalid request",
-			request:       GetJobLogsRequest{JobId: ""},
-			expectCall:    false,
-			expectedError: true,
+			name:              "invalid request",
+			request:           GetJobLogsRequest{JobId: ""},
+			expectCall:        false,
+			expectedError:     true,
+			expectedErrorType: GetJobLogsValidationFailed,
 		},
 		{
-			name:          "data plane error",
-			request:       GetJobLogsRequest{JobId: "job-456"},
-			mockError:     errors.New("failed to retrieve logs"),
-			expectCall:    true,
-			expectedError: true,
+			name:              "data plane error",
+			request:           GetJobLogsRequest{JobId: "job-456"},
+			mockError:         errors.New("failed to retrieve logs"),
+			expectCall:        true,
+			expectedError:     true,
+			expectedErrorType: GetJobLogsDataPlaneFailed,
 		},
 		{
 			name:       "empty logs",
@@ -62,16 +65,24 @@ func TestGetJobLogsUseCaseExecute(t *testing.T) {
 
 			response := useCase.Execute(tt.request)
 
-			if response.isError != tt.expectedError {
-				t.Errorf("expected isError %v, got %v", tt.expectedError, response.isError)
+			if response.IsError != tt.expectedError {
+				t.Errorf("expected IsError %v, got %v", tt.expectedError, response.IsError)
 			}
 
-			if response.stdout != tt.expectedStdout {
-				t.Errorf("expected stdout %q, got %q", tt.expectedStdout, response.stdout)
+			if response.ErrorType != tt.expectedErrorType {
+				t.Errorf(
+					"expected ErrorType %q, got %q",
+					tt.expectedErrorType,
+					response.ErrorType,
+				)
 			}
 
-			if response.stderr != tt.expectedStderr {
-				t.Errorf("expected stderr %q, got %q", tt.expectedStderr, response.stderr)
+			if response.Stdout != tt.expectedStdout {
+				t.Errorf("expected stdout %q, got %q", tt.expectedStdout, response.Stdout)
+			}
+
+			if response.Stderr != tt.expectedStderr {
+				t.Errorf("expected stderr %q, got %q", tt.expectedStderr, response.Stderr)
 			}
 
 			expectedCalls := boolToInt(tt.expectCall)

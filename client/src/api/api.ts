@@ -1,11 +1,11 @@
-import { Job } from "../domain/job/job";
-import { Resource } from "../domain/resource/resource";
-import { GetJobService } from "../application/get_job/get_job";
-import { ListJobsService } from "../application/list_jobs/list_jobs";
-import { StopJobService } from "../application/stop_job/stop_job";
-import { SubmitJobService } from "../application/submit_job/submit_job";
-import { GetJobResourceService } from "../application/get_job_resource/get_job_resource";
-import { GetJobLogsService } from "../application/get_job_logs/get_job_logs";
+import { Job } from "../domain/job/job.js";
+import { Resource } from "../domain/resource/resource.js";
+import { GetJobService } from "../application/get_job/get_job.js";
+import { ListJobsService } from "../application/list_jobs/list_jobs.js";
+import { StopJobService } from "../application/stop_job/stop_job.js";
+import { SubmitJobService } from "../application/submit_job/submit_job.js";
+import { GetJobResourceService } from "../application/get_job_resource/get_job_resource.js";
+import { GetJobLogsService } from "../application/get_job_logs/get_job_logs.js";
 
 export class API {
     constructor(
