@@ -50,7 +50,8 @@ pub enum MockResponse {
     ResourceStartFailed,
 
     // Stop job failures
-    RuntimeStopFailed,
+    JobNotFound,
+    RuntimeSystemError,
     RuntimeCleanupFailed,
     ResourceStopFailed,
     CodeDeletionFailed,
@@ -86,37 +87,51 @@ impl IApp for MockApp {
             }
             MockResponse::JobCreationFailed => {
                 StartJobResponse::create_error(
-                    StartJobError::JobCreationFailed("Mock job creation failure".to_string()),
+                    StartJobError::JobCreationFailed(
+                        "Mock job creation failure".to_string(),
+                    ),
                 )
             }
             MockResponse::CodeRepositoryFailed => {
                 StartJobResponse::create_error(
-                    StartJobError::CodeRepositoryFailed("Mock code repository failure".to_string()),
+                    StartJobError::CodeRepositoryFailed(
+                        "Mock code repository failure".to_string(),
+                    ),
                 )
             }
             MockResponse::ResourceConfigurationFailed => {
                 StartJobResponse::create_error(
-                    StartJobError::ResourceConfigurationFailed("Mock resource configuration failure".to_string()),
+                    StartJobError::ResourceConfigurationFailed(
+                        "Mock resource configuration failure".to_string(),
+                    ),
                 )
             }
             MockResponse::RuntimeConfigurationFailed => {
                 StartJobResponse::create_error(
-                    StartJobError::RuntimeConfigurationFailed("Mock runtime configuration failure".to_string()),
+                    StartJobError::RuntimeConfigurationFailed(
+                        "Mock runtime configuration failure".to_string(),
+                    ),
                 )
             }
             MockResponse::RuntimeStartFailed => {
                 StartJobResponse::create_error(
-                    StartJobError::RuntimeStartFailed("Mock runtime start failure".to_string()),
+                    StartJobError::RuntimeStartFailed(
+                        "Mock runtime start failure".to_string(),
+                    ),
                 )
             }
             MockResponse::GetPidFailed => {
                 StartJobResponse::create_error(
-                    StartJobError::GetPidFailed("Mock PID retrieval failure".to_string()),
+                    StartJobError::GetPidFailed(
+                        "Mock PID retrieval failure".to_string(),
+                    ),
                 )
             }
             MockResponse::ResourceStartFailed => {
                 StartJobResponse::create_error(
-                    StartJobError::ResourceStartFailed("Mock resource start failure".to_string()),
+                    StartJobError::ResourceStartFailed(
+                        "Mock resource start failure".to_string(),
+                    ),
                 )
             }
             _ => panic!("MockResponse does not represent a start job outcome"),
@@ -128,24 +143,37 @@ impl IApp for MockApp {
             MockResponse::Success => {
                 StopJobResponse::create_success("Mock job stopped".to_string())
             }
-            MockResponse::RuntimeStopFailed => {
+            MockResponse::JobNotFound => {
                 StopJobResponse::create_error(
-                    StopJobError::RuntimeStopFailed("Mock runtime stop failure".to_string()),
+                    StopJobError::JobNotFound("Mock job not found".to_string()),
+                )
+            }
+            MockResponse::RuntimeSystemError => {
+                StopJobResponse::create_error(
+                    StopJobError::RuntimeSystemError(
+                        "Mock runtime system error".to_string(),
+                    ),
                 )
             }
             MockResponse::RuntimeCleanupFailed => {
                 StopJobResponse::create_error(
-                    StopJobError::RuntimeCleanupFailed("Mock runtime cleanup failure".to_string()),
+                    StopJobError::RuntimeCleanupFailed(
+                        "Mock runtime cleanup failure".to_string(),
+                    ),
                 )
             }
             MockResponse::ResourceStopFailed => {
                 StopJobResponse::create_error(
-                    StopJobError::ResourceStopFailed("Mock resource stop failure".to_string()),
+                    StopJobError::ResourceStopFailed(
+                        "Mock resource stop failure".to_string(),
+                    ),
                 )
             }
             MockResponse::CodeDeletionFailed => {
                 StopJobResponse::create_error(
-                    StopJobError::CodeDeletionFailed("Mock code deletion failure".to_string()),
+                    StopJobError::CodeDeletionFailed(
+                        "Mock code deletion failure".to_string(),
+                    ),
                 )
             }
             _ => panic!("MockResponse does not represent a stop job outcome"),
@@ -159,7 +187,9 @@ impl IApp for MockApp {
             }
             MockResponse::RuntimeRetrievalFailed => {
                 GetJobsResponse::create_error(
-                    GetJobsError::RuntimeRetrievalFailed("Mock runtime retrieval failure".to_string()),
+                    GetJobsError::RuntimeRetrievalFailed(
+                        "Mock runtime retrieval failure".to_string(),
+                    ),
                 )
             }
             _ => panic!("MockResponse does not represent a get jobs outcome"),
@@ -176,17 +206,23 @@ impl IApp for MockApp {
             }
             MockResponse::DirectoryCreationFailed => {
                 GetJobLogsResponse::create_error(
-                    GetJobLogsError::DirectoryCreationFailed("Mock directory creation failure".to_string()),
+                    GetJobLogsError::DirectoryCreationFailed(
+                        "Mock directory creation failure".to_string(),
+                    ),
                 )
             }
             MockResponse::StderrRetrievalFailed => {
                 GetJobLogsResponse::create_error(
-                    GetJobLogsError::StderrRetrievalFailed("Mock stderr retrieval failure".to_string()),
+                    GetJobLogsError::StderrRetrievalFailed(
+                        "Mock stderr retrieval failure".to_string(),
+                    ),
                 )
             }
             MockResponse::StdoutRetrievalFailed => {
                 GetJobLogsResponse::create_error(
-                    GetJobLogsError::StdoutRetrievalFailed("Mock stdout retrieval failure".to_string()),
+                    GetJobLogsError::StdoutRetrievalFailed(
+                        "Mock stdout retrieval failure".to_string(),
+                    ),
                 )
             }
             _ => panic!("MockResponse does not represent a get job logs outcome"),
@@ -203,12 +239,16 @@ impl IApp for MockApp {
             }
             MockResponse::CpuRetrievalFailed => {
                 GetJobResourcesResponse::create_error(
-                    GetJobResourcesError::CpuRetrievalFailed("Mock CPU retrieval failure".to_string()),
+                    GetJobResourcesError::CpuRetrievalFailed(
+                        "Mock CPU retrieval failure".to_string(),
+                    ),
                 )
             }
             MockResponse::MemoryRetrievalFailed => {
                 GetJobResourcesResponse::create_error(
-                    GetJobResourcesError::MemoryRetrievalFailed("Mock memory retrieval failure".to_string()),
+                    GetJobResourcesError::MemoryRetrievalFailed(
+                        "Mock memory retrieval failure".to_string(),
+                    ),
                 )
             }
             _ => panic!("MockResponse does not represent a get job resources outcome"),

@@ -1,6 +1,10 @@
 package data_plane
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
+)
 
 type deleteJob struct {
 	client *dataPlaneClient
@@ -19,11 +23,10 @@ func (d *deleteJob) execute(jobID string) error {
 	}
 
 	if result.StatusCode < 200 || result.StatusCode >= 300 {
-		return fmt.Errorf(
-			"delete job failed: HTTP %d: %s",
-			result.StatusCode,
-			string(result.Body),
-		)
+		return &application.DataPlaneError{
+			StatusCode: result.StatusCode,
+			Body:       string(result.Body),
+		}
 	}
 
 	return nil

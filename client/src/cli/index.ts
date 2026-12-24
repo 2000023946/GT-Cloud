@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import process from "node:process";
 import { start } from "../bootstrap/bootstrap.js";
+import path from "node:path";
 
 async function main() {
     const args = process.argv.slice(2);
@@ -43,13 +44,25 @@ async function main() {
         }
         case "submit": {
             const filePath = args[1];
+
             if (!filePath) {
                 console.error("Error: Manifest file required. Example: gtcloud submit job.json");
                 process.exit(1);
             }
-            const rawData = fs.readFileSync(filePath, "utf-8");
+
+            const absoluteManifestPath = path.resolve(filePath);
+            const manifestDirectory = path.dirname(absoluteManifestPath);
+
+            const rawData = fs.readFileSync(absoluteManifestPath, "utf-8");
             const jobSpec = JSON.parse(rawData);
+
+            jobSpec.app.codePath = path.resolve(
+                manifestDirectory,
+                jobSpec.app.codePath
+            );
+
             const createdJob = await api.submitJob(jobSpec);
+
             console.log("Submitted job:", JSON.stringify(createdJob, null, 2));
             break;
         }

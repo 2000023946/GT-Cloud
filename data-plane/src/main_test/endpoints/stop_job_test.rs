@@ -1,4 +1,5 @@
 
+
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -37,8 +38,29 @@ async fn stop_job_returns_success() {
 }
 
 #[tokio::test]
-async fn stop_job_returns_application_error() {
-    let router = create_test_router(MockResponse::RuntimeStopFailed);
+async fn stop_job_returns_not_found() {
+    let router = create_test_router(MockResponse::JobNotFound);
+
+    let request = Request::builder()
+        .method("DELETE")
+        .uri("/delete_job/job-123")
+        .body(Body::empty())
+        .unwrap();
+
+    let (status, body) = execute_request(router, request).await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let response: StopJobResponse =
+        serde_json::from_slice(&body).unwrap();
+
+    assert!(response.is_error);
+    assert!(response.error.is_some());
+}
+
+#[tokio::test]
+async fn stop_job_returns_runtime_system_error() {
+    let router = create_test_router(MockResponse::RuntimeSystemError);
 
     let request = Request::builder()
         .method("DELETE")

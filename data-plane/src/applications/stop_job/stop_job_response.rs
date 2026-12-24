@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub enum StopJobError {
-    RuntimeStopFailed(String),
+    JobNotFound(String),
+    RuntimeSystemError(String),
     RuntimeCleanupFailed(String),
     ResourceStopFailed(String),
     CodeDeletionFailed(String),
@@ -19,8 +20,11 @@ pub struct StopJobResponse {
 impl StopJobResponse {
     pub fn create_error(error: StopJobError) -> Self {
         let message = match &error {
-            StopJobError::RuntimeStopFailed(msg) => {
-                format!("Runtime stop failed: {msg}")
+            StopJobError::JobNotFound(msg) => {
+                format!("Job not found: {msg}")
+            }
+            StopJobError::RuntimeSystemError(msg) => {
+                format!("Runtime system error: {msg}")
             }
             StopJobError::RuntimeCleanupFailed(msg) => {
                 format!("Runtime cleanup failed: {msg}")

@@ -1,6 +1,9 @@
 
 services:
   data-plane:
+    build:
+      context: ./data-plane
+      dockerfile: Dockerfile.run
     image: gt-cloud-data-plane
     container_name: gt-cloud-data-plane
     privileged: true
@@ -9,6 +12,9 @@ services:
     restart: unless-stopped
 
   control-plane:
+    build:
+      context: ./control-plane
+      dockerfile: Dockerfile
     image: gt-cloud-control-plane
     container_name: gt-cloud-control-plane
     ports:

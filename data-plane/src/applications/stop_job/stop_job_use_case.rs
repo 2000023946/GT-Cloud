@@ -5,12 +5,8 @@ use crate::{
     applications::stop_job::{
         stop_job_request::StopJobRequest,
         stop_job_response::{StopJobError, StopJobResponse},
-    },
-    ports::{
-        i_code_repository::ICodeRepository,
-        i_working_directory_manager::IWorkingDirectoryManager,
-        resource_manager::ResourceManager,
-        runtime::Runtime,
+    }, infrastructure::runtime::stop_runtime::stop_runtime::StopRuntimeError, ports::{
+        i_code_repository::ICodeRepository, i_working_directory_manager::IWorkingDirectoryManager, resource_manager::ResourceManager, runtime::{Runtime, RuntimeError},
     },
 };
 
@@ -49,11 +45,9 @@ impl<
 
     pub fn execute(&self, request: StopJobRequest) -> StopJobResponse {
         // 1. Stop the runtime.
-        if let Err(error) =
-            self.runtime_manager.stop(request.job_id.clone())
-        {
+        if let Err(error) = self.runtime_manager.stop(request.job_id.clone()) {
             return StopJobResponse::create_error(
-                StopJobError::RuntimeStopFailed(format!("{error:?}")),
+                Self::map_runtime_stop_error(error),
             );
         }
 
@@ -90,5 +84,15 @@ impl<
         StopJobResponse::create_success(
             "Job successfully stopped!".to_string(),
         )
+    }
+    pub fn map_runtime_stop_error(error: RuntimeError) -> StopJobError {
+        match error {
+            RuntimeError::Stop(StopRuntimeError::ProcessNotFound(job_id)) => {
+                StopJobError::JobNotFound(job_id)
+            }
+            other => {
+                StopJobError::RuntimeSystemError(format!("{other:?}"))
+            }
+        }
     }
 }

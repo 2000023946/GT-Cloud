@@ -1,6 +1,8 @@
 package stop_job
 
 import (
+	"errors"
+
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/repository"
 )
@@ -24,25 +26,28 @@ func NewStopJobUseCase(
 }
 
 func (s *StopJobUseCase) Execute(request StopJobRequest) StopJobResponse {
-	// Send delete signal to data plane
 	err := s.dataPlane.DeleteJob(request.JobID)
 	if err != nil {
+		var dataPlaneErr *application.DataPlaneError
+
+		if errors.As(err, &dataPlaneErr) &&
+			dataPlaneErr.StatusCode == 404 {
+			return StopJobResponseError(err, StopJobNotFound)
+		}
+
 		return StopJobResponseError(err, StopJobDataPlaneFailed)
 	}
 
-	// Retrieve the service
 	job, err := s.serviceRepo.Get(request.JobID)
 	if err != nil {
 		return StopJobResponseError(err, StopJobServiceRetrievalFailed)
 	}
 
-	// Delete the code
 	err = s.codeRepo.Delete(job.App.CodePath)
 	if err != nil {
 		return StopJobResponseError(err, StopJobCodeDeletionFailed)
 	}
 
-	// Delete the service
 	err = s.serviceRepo.Delete(request.JobID)
 	if err != nil {
 		return StopJobResponseError(err, StopJobServiceDeletionFailed)

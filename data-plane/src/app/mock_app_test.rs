@@ -1,12 +1,15 @@
 
 use crate::{
     app::{
-        i_app::IApp, mock_app::{MockApp, MockResponse}
-    }, applications::{
+        i_app::IApp,
+        mock_app::{MockApp, MockResponse},
+    },
+    applications::{
         get_job_logs::get_job_logs_request::GetJobLogsRequest,
         get_job_resources::get_job_resources_request::GetJobResourcesRequest,
         start_job::start_job_request::StartJobRequest,
         stop_job::stop_job_request::StopJobRequest,
+        stop_job::stop_job_response::StopJobError,
     },
 };
 
@@ -44,7 +47,10 @@ fn test_mock_app_start_job_creation_failed() {
     let response = app.start_job(create_start_job_request());
 
     assert!(response.is_error);
-    assert_eq!(response.message, "Job creation failed: Mock job creation failure");
+    assert_eq!(
+        response.message,
+        "Job creation failed: Mock job creation failure"
+    );
     assert!(response.error.is_some());
 }
 
@@ -55,7 +61,10 @@ fn test_mock_app_start_job_code_repository_failed() {
     let response = app.start_job(create_start_job_request());
 
     assert!(response.is_error);
-    assert_eq!(response.message, "Code repository failed: Mock code repository failure");
+    assert_eq!(
+        response.message,
+        "Code repository failed: Mock code repository failure"
+    );
     assert!(response.error.is_some());
 }
 
@@ -108,7 +117,10 @@ fn test_mock_app_start_job_get_pid_failed() {
     let response = app.start_job(create_start_job_request());
 
     assert!(response.is_error);
-    assert_eq!(response.message, "Getting process ID failed: Mock PID retrieval failure");
+    assert_eq!(
+        response.message,
+        "Getting process ID failed: Mock PID retrieval failure"
+    );
     assert!(response.error.is_some());
 }
 
@@ -142,8 +154,8 @@ fn test_mock_app_stop_job_success() {
 }
 
 #[test]
-fn test_mock_app_stop_job_runtime_stop_failed() {
-    let app = MockApp::new(MockResponse::RuntimeStopFailed);
+fn test_mock_app_stop_job_not_found() {
+    let app = MockApp::new(MockResponse::JobNotFound);
 
     let response = app.stop_job(StopJobRequest {
         job_id: "job-1".to_string(),
@@ -152,9 +164,33 @@ fn test_mock_app_stop_job_runtime_stop_failed() {
     assert!(response.is_error);
     assert_eq!(
         response.message,
-        "Runtime stop failed: Mock runtime stop failure"
+        "Job not found: Mock job not found"
     );
-    assert!(response.error.is_some());
+    assert!(matches!(
+        response.error,
+        Some(StopJobError::JobNotFound(message))
+            if message == "Mock job not found"
+    ));
+}
+
+#[test]
+fn test_mock_app_stop_job_runtime_system_error() {
+    let app = MockApp::new(MockResponse::RuntimeSystemError);
+
+    let response = app.stop_job(StopJobRequest {
+        job_id: "job-1".to_string(),
+    });
+
+    assert!(response.is_error);
+    assert_eq!(
+        response.message,
+        "Runtime system error: Mock runtime system error"
+    );
+    assert!(matches!(
+        response.error,
+        Some(StopJobError::RuntimeSystemError(message))
+            if message == "Mock runtime system error"
+    ));
 }
 
 #[test]

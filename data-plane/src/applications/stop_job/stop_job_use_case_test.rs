@@ -8,9 +8,17 @@ mod tests {
             stop_job_request::StopJobRequest,
             stop_job_response::StopJobError,
             stop_job_use_case::StopJobUseCase,
-        }, infrastructure::{
-            code_repository::mock_code_repository::MockCodeRepository, resource_manager::mock::mock_resource_manager::MockResourceManager, runtime::{mock::mock_runtime::MockRuntime, stop_runtime::stop_runtime::StopRuntimeError}, working_directory_manager::mock_working_directory_manager::MockWorkingDirectoryManager,
-        }, ports::{
+        },
+        infrastructure::{
+            code_repository::mock_code_repository::MockCodeRepository,
+            resource_manager::mock::mock_resource_manager::MockResourceManager,
+            runtime::{
+                mock::mock_runtime::MockRuntime,
+                stop_runtime::stop_runtime::StopRuntimeError,
+            },
+            working_directory_manager::mock_working_directory_manager::MockWorkingDirectoryManager,
+        },
+        ports::{
             resource_manager::ResourceManagerError,
             runtime::RuntimeError,
         },
@@ -75,7 +83,7 @@ mod tests {
     // RUNTIME STOP
 
     #[test]
-    fn execute_fails_when_runtime_stop_fails() {
+    fn execute_fails_when_job_does_not_exist() {
         let (use_case, runtime, resource_manager, _) =
             create_use_case_with_mocks();
 
@@ -90,7 +98,35 @@ mod tests {
         assert!(response.is_error);
         assert!(matches!(
             response.error,
-            Some(StopJobError::RuntimeStopFailed(_))
+            Some(StopJobError::JobNotFound(job_id))
+                if job_id == "job-1"
+        ));
+
+        assert_eq!(*runtime.stop_calls.borrow(), 1);
+        assert_eq!(*runtime.cleanup_calls.borrow(), 0);
+        assert_eq!(*resource_manager.stop_calls.borrow(), 0);
+    }
+
+    #[test]
+    fn execute_fails_when_runtime_has_system_error() {
+        let (use_case, runtime, resource_manager, _) =
+            create_use_case_with_mocks();
+
+        runtime.set_stop_results(vec![
+            Err(RuntimeError::Stop(
+                StopRuntimeError::SignalFailed {
+                    pid: 1234,
+                    error: "Permission denied".to_string(),
+                },
+            )),
+        ]);
+
+        let response = use_case.execute(create_request());
+
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StopJobError::RuntimeSystemError(_))
         ));
 
         assert_eq!(*runtime.stop_calls.borrow(), 1);

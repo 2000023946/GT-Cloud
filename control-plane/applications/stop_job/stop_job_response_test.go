@@ -1,3 +1,4 @@
+
 package stop_job
 
 import (
@@ -26,24 +27,45 @@ func TestStopJobResponseSuccess(t *testing.T) {
 }
 
 func TestStopJobResponseError(t *testing.T) {
-	expectedErr := errors.New("error")
-	expectedErrorType := StopJobDataPlaneFailed
-
-	response := StopJobResponseError(expectedErr, expectedErrorType)
-
-	if response.IsSuccess {
-		t.Errorf("expected IsSuccess to be false, got %t", response.IsSuccess)
+	tests := []struct {
+		name          string
+		err           error
+		errorType     StopJobErrorType
+		expectedError string
+	}{
+		{
+			name:          "job not found",
+			err:           errors.New("job not found"),
+			errorType:     StopJobNotFound,
+			expectedError: "job not found",
+		},
+		{
+			name:          "data plane system failure",
+			err:           errors.New("data plane system failure"),
+			errorType:     StopJobDataPlaneFailed,
+			expectedError: "data plane system failure",
+		},
 	}
 
-	if !response.IsError {
-		t.Errorf("expected IsError to be true, got %t", response.IsError)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			response := StopJobResponseError(tt.err, tt.errorType)
 
-	if response.Message != expectedErr.Error() {
-		t.Errorf("expected Message %q, got %q", expectedErr.Error(), response.Message)
-	}
+			if response.IsSuccess {
+				t.Error("expected IsSuccess to be false")
+			}
 
-	if response.ErrorType != expectedErrorType {
-		t.Errorf("expected ErrorType %q, got %q", expectedErrorType, response.ErrorType)
+			if !response.IsError {
+				t.Error("expected IsError to be true")
+			}
+
+			if response.Message != tt.expectedError {
+				t.Errorf("expected Message %q, got %q", tt.expectedError, response.Message)
+			}
+
+			if response.ErrorType != tt.errorType {
+				t.Errorf("expected ErrorType %q, got %q", tt.errorType, response.ErrorType)
+			}
+		})
 	}
 }

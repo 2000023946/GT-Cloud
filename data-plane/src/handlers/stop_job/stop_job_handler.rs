@@ -1,3 +1,4 @@
+
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -23,10 +24,19 @@ pub async fn stop_job_handler(
     }
 
     let status = match response.error.as_ref().unwrap() {
-        StopJobError::RuntimeStopFailed(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        StopJobError::RuntimeCleanupFailed(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        StopJobError::ResourceStopFailed(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        StopJobError::CodeDeletionFailed(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        StopJobError::JobNotFound(_) => StatusCode::NOT_FOUND,
+        StopJobError::RuntimeSystemError(_) => {
+        StatusCode::INTERNAL_SERVER_ERROR
+        }
+        StopJobError::RuntimeCleanupFailed(_) => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+        StopJobError::ResourceStopFailed(_) => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+        StopJobError::CodeDeletionFailed(_) => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
     };
 
     Err((status, Json(response)))
