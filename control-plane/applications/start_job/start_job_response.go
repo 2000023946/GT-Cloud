@@ -8,6 +8,7 @@ const (
 	StartJobCodeSaveFailed         StartJobErrorType = "CODE_SAVE_FAILED"
 	StartJobServiceCreationFailed  StartJobErrorType = "SERVICE_CREATION_FAILED"
 	StartJobDataPlaneFailed        StartJobErrorType = "DATA_PLANE_FAILED"
+	StartJobDataPlaneRejected      StartJobErrorType = "DATA_PLANE_REJECTED"
 )
 
 type StartJobResponse struct {

@@ -39,9 +39,6 @@ func registerRoutes(mux *http.ServeMux, jobController controllers.IJobController
 	mux.HandleFunc("POST /jobs", jobController.StartJob)
 	log.Println("[HTTP] Registered POST /jobs")
 
-	mux.HandleFunc("DELETE /jobs/", jobController.StopJob)
-	log.Println("[HTTP] Registered DELETE /jobs/ (missing job ID)")
-
 	mux.HandleFunc("DELETE /jobs/{id}", jobController.StopJob)
 	log.Println("[HTTP] Registered DELETE /jobs/{id}")
 
@@ -75,7 +72,7 @@ func run() error {
 	log.Println("[Bootstrap] Loading configuration...")
 
 	config := bootstrap.Config{
-		DataPlaneURL:  globals.DataPlaneUrl,
+		DataPlaneURL:  getEnvOrDefault("DATA_PLANE_URL", globals.DataPlaneUrl),
 		CodeDirectory: getEnvOrDefault("CODE_DIRECTORY", "./code_storage"),
 		HTTPTimeout:   10 * time.Second,
 	}

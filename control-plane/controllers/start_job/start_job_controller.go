@@ -63,7 +63,8 @@ func StartJob(app app.IApp, w http.ResponseWriter, r *http.Request) {
 func startJobErrorStatus(errorType start_job.StartJobErrorType) int {
 	switch errorType {
 	case start_job.StartJobValidationFailed,
-		start_job.StartJobResourceCreationFailed:
+		start_job.StartJobResourceCreationFailed,
+		start_job.StartJobDataPlaneRejected:
 		return http.StatusBadRequest
 
 	case start_job.StartJobCodeSaveFailed,

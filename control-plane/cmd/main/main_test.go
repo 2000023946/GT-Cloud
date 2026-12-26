@@ -108,6 +108,25 @@ func TestRun(t *testing.T) {
 		}
 	})
 
+	t.Run("data plane url - read from DATA_PLANE_URL env", func(t *testing.T) {
+		origBootstrap := bootstrapNew
+		defer func() { bootstrapNew = origBootstrap }()
+
+		t.Setenv("DATA_PLANE_URL", "http://data-plane:8080")
+
+		expectedErr := errors.New("stop after config")
+		bootstrapNew = func(cfg bootstrap.Config) (bootstrap.Bootstrap, error) {
+			if cfg.DataPlaneURL != "http://data-plane:8080" {
+				t.Errorf("expected DataPlaneURL from env, got %s", cfg.DataPlaneURL)
+			}
+			return nil, expectedErr
+		}
+
+		if err := run(); !errors.Is(err, expectedErr) {
+			t.Fatalf("expected %v, got %v", expectedErr, err)
+		}
+	})
+
 	t.Run("bootstrap failure returns error", func(t *testing.T) {
 		origBootstrap := bootstrapNew
 		defer func() { bootstrapNew = origBootstrap }()
