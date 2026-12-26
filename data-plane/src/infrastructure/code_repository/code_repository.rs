@@ -2,7 +2,7 @@ use crate::ports::i_code_repository::{
     ICodeRepository,
     CodeRepositoryError,
 };
-use crate::ports::i_file_system::IFileSystem;
+use crate::ports::i_file_system::{FileSystemError, IFileSystem};
 
 use std::path::Path;
 
@@ -26,12 +26,9 @@ impl<T: IFileSystem> ICodeRepository for CodeRepository<T> {
         let file_name = Path::new(&path)
             .file_name()
             .and_then(|name| name.to_str())
-            .ok_or_else(|| {
-                CodeRepositoryError::FileCreationFailed(
-                    // Replace with your appropriate FileSystemError variant.
-                    todo!()
-                )
-            })?;
+            .ok_or(CodeRepositoryError::FileCreationFailed(
+                FileSystemError::InvalidPath,
+            ))?;
 
         let destination_path = format!(
             "{}/{}/{}",

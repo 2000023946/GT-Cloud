@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+
 use crate::ports::{
     i_code_repository::{CodeRepositoryError, ICodeRepository},
     i_file_system::FileSystemError,
@@ -7,6 +9,7 @@ use crate::ports::{
 pub struct MockCodeRepository {
     pub fail_create: bool,
     pub fail_delete: bool,
+    pub deleted_paths: RefCell<Vec<String>>,
 }
 
 impl MockCodeRepository {
@@ -33,7 +36,9 @@ impl ICodeRepository for MockCodeRepository {
         Ok(())
     }
 
-    fn delete(&self, _path: String) -> Result<(), CodeRepositoryError> {
+    fn delete(&self, path: String) -> Result<(), CodeRepositoryError> {
+        self.deleted_paths.borrow_mut().push(path);
+
         if self.fail_delete {
             return Err(CodeRepositoryError::FileDeletionFailed(
                 FileSystemError::Other(
