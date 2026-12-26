@@ -1,0 +1,15 @@
+
+{
+    "id": "job-103",
+    "app": {
+        "id": "failing-python",
+        "codePath": "fail.py",
+        "command": "python3 fail.py"
+    },
+    "status": "PENDING",
+    "resources": {
+        "cpu": 1,
+        "memory": 512
+    },
+    "network": []
+}
