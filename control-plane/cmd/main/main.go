@@ -72,7 +72,7 @@ func run() error {
 	log.Println("[Bootstrap] Loading configuration...")
 
 	config := bootstrap.Config{
-		DataPlaneURL:  globals.DataPlaneUrl,
+		DataPlaneURL:  getEnvOrDefault("DATA_PLANE_URL", globals.DataPlaneUrl),
 		CodeDirectory: getEnvOrDefault("CODE_DIRECTORY", "./code_storage"),
 		HTTPTimeout:   10 * time.Second,
 	}

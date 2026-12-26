@@ -3,14 +3,20 @@ package data_plane
 import (
 	"encoding/json"
 	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/app"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/resource"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/service"
 	disk_manager "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/disk_manager/mock"
+	real_disk_manager "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/disk_manager/real"
 	http_adapter "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/http_adapter/mock"
+	real_http_adapter "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/http_adapter/real"
 	json_adapter "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/json_adapter/mock"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
 )
@@ -170,6 +176,15 @@ func TestStartJobHTTPFailure(t *testing.T) {
 	if !strings.Contains(err.Error(), "internal server error") {
 		t.Fatalf("expected response body in error, got: %v", err)
 	}
+
+	var dataPlaneErr *application.DataPlaneError
+	if !errors.As(err, &dataPlaneErr) {
+		t.Fatalf("expected DataPlaneError, got: %T", err)
+	}
+
+	if dataPlaneErr.StatusCode != 500 {
+		t.Fatalf("expected status code 500, got: %d", dataPlaneErr.StatusCode)
+	}
 }
 
 func TestStartJobAdapterFailure(t *testing.T) {
@@ -199,5 +214,43 @@ func TestStartJobAdapterFailure(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "connection refused") {
 		t.Fatalf("expected underlying error, got: %v", err)
+	}
+}
+
+func TestStartJobTimeout(t *testing.T) {
+	// The data plane answers slower than the client timeout
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(time.Second):
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+
+	diskManager := &disk_manager.MockDiskManager{}
+	diskManager.ReadFileMethod.ReturnValue = []byte("print('hello')")
+
+	httpAdapter := real_http_adapter.New(
+		&real_disk_manager.DiskManager{},
+		&http.Client{Timeout: 50 * time.Millisecond},
+	)
+
+	client := newDataPlaneClient(server.URL, &json_adapter.MockJsonAdapter{}, httpAdapter)
+	startJob := newStartJob(client, diskManager)
+
+	err := startJob.execute(service.Service{})
+
+	if err == nil {
+		t.Fatal("expected error when the data plane times out")
+	}
+
+	var netErr net.Error
+	if !errors.As(err, &netErr) || !netErr.Timeout() {
+		t.Fatalf("expected a timeout error, got: %v", err)
+	}
+
+	var dataPlaneErr *application.DataPlaneError
+	if errors.As(err, &dataPlaneErr) {
+		t.Fatalf("a timeout should not be reported as a data plane HTTP error, got: %v", err)
 	}
 }

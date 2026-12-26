@@ -47,6 +47,10 @@ fn delete_succeeds() {
     let result = repository.delete("/mock/code.rs".to_string());
 
     assert!(result.is_ok());
+    assert_eq!(
+        *repository.deleted_paths.borrow(),
+        vec!["/mock/code.rs".to_string()]
+    );
 }
 
 #[test]
