@@ -1,8 +1,10 @@
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -11,10 +13,14 @@ REPO_ROOT = TEST_DIR.parents[2]
 PLAYGROUND_DIR = REPO_ROOT / "playground"
 CLIENT_DIR = REPO_ROOT / "client"
 
-JOB_DIRECTORY = PLAYGROUND_DIR / "workloads" / "hello_python"
+WORKLOADS = {
+    "hello-python": PLAYGROUND_DIR / "workloads" / "hello_python",
+    "loop": PLAYGROUND_DIR / "workloads" / "loop",
+    "failing-python": PLAYGROUND_DIR / "workloads" / "fail_python",
+}
 
 
-def run_command(command, description):
+def run_command(command, description, expected_failure=False):
     result = subprocess.run(
         command,
         cwd=CLIENT_DIR,
@@ -25,13 +31,16 @@ def run_command(command, description):
 
     output = result.stdout + result.stderr
 
+    if expected_failure:
+        return result, output
+
     if result.returncode != 0:
         raise RuntimeError(
             f"{description} failed with exit code "
             f"{result.returncode}.\n{output}"
         )
 
-    return output
+    return result, output
 
 
 def parse_response(output, marker):
@@ -55,7 +64,7 @@ def parse_response(output, marker):
 
 
 def get_jobs():
-    output = run_command(
+    _, output = run_command(
         ["npm", "start", "--", "list"],
         "GET JOBS",
     )
@@ -76,8 +85,8 @@ def get_jobs():
     return response["Jobs"]
 
 
-def start_job(temp_directory):
-    manifest_path = JOB_DIRECTORY / "job.json"
+def submit_workload(workload_directory, temp_directory):
+    manifest_path = workload_directory / "job.json"
 
     if not manifest_path.is_file():
         raise FileNotFoundError(manifest_path)
@@ -85,27 +94,23 @@ def start_job(temp_directory):
     with manifest_path.open("r", encoding="utf-8") as file:
         manifest = json.load(file)
 
+    # Preserve the original test's codePath resolution.
     code_path = Path(manifest["app"]["codePath"])
-    actual_code_file = JOB_DIRECTORY / code_path.name
+    actual_code_file = workload_directory / code_path.name
 
     if not actual_code_file.is_file():
         raise FileNotFoundError(actual_code_file)
 
     manifest["app"]["codePath"] = str(actual_code_file.resolve())
 
-    temporary_manifest = Path(temp_directory) / "job.json"
+    temporary_manifest = (
+        Path(temp_directory) / f"{workload_directory.name}_job.json"
+    )
 
     with temporary_manifest.open("w", encoding="utf-8") as file:
         json.dump(manifest, file, indent=4)
 
-    # Record existing jobs before submitting.
-    previous_jobs = get_jobs()
-    previous_ids = {
-        job["JobId"] for job in previous_jobs
-    }
-
-    # Submit the workload.
-    output = run_command(
+    _, output = run_command(
         [
             "npm",
             "start",
@@ -113,17 +118,21 @@ def start_job(temp_directory):
             "submit",
             str(temporary_manifest),
         ],
-        "START JOB",
+        f"SUBMIT {workload_directory.name}",
     )
 
     response = parse_response(output, "Submitted job:")
 
     if response.get("IsError") is not False:
         raise RuntimeError(
-            f"Job submission failed: {response}"
+            f"Job submission failed for "
+            f"{workload_directory.name}: {response}"
         )
 
-    # Discover the actual ID assigned by the control plane.
+    print(f"SUBMITTED: {workload_directory.name}")
+
+
+def identify_submitted_jobs(previous_ids):
     current_jobs = get_jobs()
 
     new_jobs = [
@@ -132,20 +141,39 @@ def start_job(temp_directory):
         if job["JobId"] not in previous_ids
     ]
 
-    if len(new_jobs) != 1:
+    submitted_jobs = {}
+
+    for job in new_jobs:
+        name = job.get("Name")
+        job_id = job.get("JobId")
+
+        if name in WORKLOADS and job_id:
+            submitted_jobs[name] = job_id
+
+    missing = set(WORKLOADS.keys()) - set(submitted_jobs.keys())
+
+    if missing:
         raise RuntimeError(
-            f"Expected one newly created job, found {len(new_jobs)}: "
-            f"{new_jobs}"
+            f"Could not identify all submitted workloads. "
+            f"Missing: {sorted(missing)}. "
+            f"New jobs: {new_jobs}"
         )
 
-    return new_jobs[0]["JobId"]
+    return submitted_jobs
 
 
 def stop_job(job_id):
-    run_command(
+    _, output = run_command(
         ["npm", "start", "--", "stop", job_id],
         "STOP JOB",
     )
+
+    if "Failed to stop job" in output:
+        raise RuntimeError(
+            f"Unexpected stop failure: {output}"
+        )
+
+    print(f"STOPPED: {job_id}")
 
 
 def verify_job_deleted(job_id):
@@ -157,21 +185,49 @@ def verify_job_deleted(job_id):
                 f"Job {job_id} still exists after stopping it."
             )
 
+    print(f"VERIFIED DELETED: {job_id}")
+
 
 def main():
     try:
         with tempfile.TemporaryDirectory() as temp_directory:
-            job_id = start_job(temp_directory)
-            stop_job(job_id)
-            verify_job_deleted(job_id)
 
-        print("============================================================")
+            # 1. Capture existing jobs before submitting workloads.
+            previous_jobs = get_jobs()
+
+            previous_ids = {
+                job["JobId"] for job in previous_jobs
+            }
+
+            # 2. Submit all three workloads.
+            for workload_directory in WORKLOADS.values():
+                submit_workload(
+                    workload_directory,
+                    temp_directory,
+                )
+
+            # 3. Retrieve all newly submitted jobs.
+            submitted_jobs = identify_submitted_jobs(previous_ids)
+
+            print("\nIDENTIFIED JOBS")
+
+            for name, job_id in submitted_jobs.items():
+                print(f"{name}: {job_id}")
+
+            # 4. Stop each job and verify its deletion.
+            for name, job_id in submitted_jobs.items():
+                print(f"\nSTOPPING: {name}")
+
+                stop_job(job_id)
+                verify_job_deleted(job_id)
+
+        print("\n============================================================")
         print("TEST RESULT")
         print("============================================================")
-        print("START JOB: PASSED")
-        print("GET JOBS: PASSED")
-        print("STOP JOB: PASSED")
-        print("VERIFY DELETION: PASSED")
+        print("SUBMIT THREE WORKLOADS: PASSED")
+        print("IDENTIFY ALL THREE JOBS: PASSED")
+        print("STOP EACH JOB: PASSED")
+        print("VERIFY EACH DELETION: PASSED")
         print("\nSTOP JOB INTEGRATION TEST PASSED.")
 
     except Exception as error:
