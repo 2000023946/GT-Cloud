@@ -72,11 +72,10 @@ func (s *startJob) execute(service service.Service) error {
 	}
 
 	if result.StatusCode < 200 || result.StatusCode >= 300 {
-		return fmt.Errorf(
-			"start job failed: HTTP %d: %s",
-			result.StatusCode,
-			string(result.Body),
-		)
+		return &application.DataPlaneError{
+			StatusCode: result.StatusCode,
+			Body:       string(result.Body),
+		}
 	}
 
 	return nil

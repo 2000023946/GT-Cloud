@@ -12,6 +12,15 @@ use crate::ports::runtime::Runtime;
 
 use std::sync::Arc;
 
+/// Steps already finished when a later step fails, in execution order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum RollbackStage {
+    CodeSaved,
+    ResourcesConfigured,
+    RuntimeConfigured,
+    ProcessStarted,
+}
+
 pub struct StartJobUseCase<
     RM: ResourceManager,
     R: Runtime,
@@ -56,6 +65,20 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
             }
         };
 
+        // Reject a job id that is already running, so a failed start never
+        // rolls back another job.
+        match self.runtime_manager.get_jobs() {
+            Ok(jobs) if jobs.contains(&job.id) => {
+                return StartJobResponse::create_error(
+                    StartJobError::JobCreationFailed(format!(
+                        "Job {} already exists",
+                        job.id
+                    )),
+                );
+            }
+            _ => {}
+        }
+
         // 2. Save the code.
         if let Err(error) = self
             .code_repository
@@ -68,6 +91,7 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
 
         // 3. Configure resources.
         if let Err(error) = self.resource_manager.configure(&job) {
+            self.rollback(&job.id, RollbackStage::CodeSaved);
             return StartJobResponse::create_error(
                 StartJobError::ResourceConfigurationFailed(format!("{error:?}")),
             );
@@ -75,6 +99,7 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
 
         // 4. Configure the runtime.
         if let Err(error) = self.runtime_manager.configure(&job) {
+            self.rollback(&job.id, RollbackStage::ResourcesConfigured);
             return StartJobResponse::create_error(
                 StartJobError::RuntimeConfigurationFailed(format!("{error:?}")),
             );
@@ -82,6 +107,7 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
 
         // 5. Start the runtime.
         if let Err(error) = self.runtime_manager.start(&job) {
+            self.rollback(&job.id, RollbackStage::RuntimeConfigured);
             return StartJobResponse::create_error(
                 StartJobError::RuntimeStartFailed(format!("{error:?}")),
             );
@@ -91,6 +117,7 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
         let pid = match self.runtime_manager.get_pid(&job) {
             Ok(pid) => pid,
             Err(error) => {
+                self.rollback(&job.id, RollbackStage::ProcessStarted);
                 return StartJobResponse::create_error(
                     StartJobError::GetPidFailed(error),
                 );
@@ -99,6 +126,7 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
 
         // 7. Start resource management.
         if let Err(error) = self.resource_manager.start(&job, pid) {
+            self.rollback(&job.id, RollbackStage::ProcessStarted);
             return StartJobResponse::create_error(
                 StartJobError::ResourceStartFailed(format!("{error:?}")),
             );
@@ -108,5 +136,51 @@ impl<RM: ResourceManager, R: Runtime, C: ICodeRepository>
         StartJobResponse::create_success(
             "Job successfully started!".to_owned(),
         )
+    }
+
+    /// Undoes the finished steps in reverse order. A failed undo step is
+    /// only logged, so the caller still returns the original error.
+    fn rollback(&self, job_id: &str, stage: RollbackStage) {
+        if stage >= RollbackStage::ProcessStarted {
+            if let Err(error) =
+                self.runtime_manager.stop(job_id.to_string())
+            {
+                println!(
+                    "[StartJobUseCase] Rollback runtime stop failed: {error:?}"
+                );
+            }
+        }
+
+        if stage >= RollbackStage::RuntimeConfigured {
+            if let Err(error) =
+                self.runtime_manager.cleanup(job_id.to_string())
+            {
+                println!(
+                    "[StartJobUseCase] Rollback runtime cleanup failed: {error}"
+                );
+            }
+        }
+
+        if stage >= RollbackStage::ResourcesConfigured {
+            if let Err(error) =
+                self.resource_manager.stop(job_id.to_string())
+            {
+                println!(
+                    "[StartJobUseCase] Rollback resource stop failed: {error:?}"
+                );
+            }
+        }
+
+        let directory = format!(
+            "{}/{}",
+            WORKING_DIRECTORY_ROOT.trim_end_matches('/'),
+            job_id
+        );
+
+        if let Err(error) = self.code_repository.delete(directory) {
+            println!(
+                "[StartJobUseCase] Rollback code deletion failed: {error:?}"
+            );
+        }
     }
 }

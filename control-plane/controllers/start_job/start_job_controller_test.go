@@ -281,6 +281,23 @@ func TestStartJob(t *testing.T) {
 		}
 	})
 
+	t.Run("data plane rejected - responds 400", func(t *testing.T) {
+		mockApp := &app.MockApp{}
+		mockApp.StartJobMock.ReturnValue = start_job.StartJobResponseError(
+			errors.New("data plane request failed: HTTP 400: bad job"),
+			start_job.StartJobDataPlaneRejected,
+		)
+
+		req := newMultipartRequest(t, validFields(), []byte("x"))
+		rec := httptest.NewRecorder()
+
+		StartJob(mockApp, rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected status %d, got %d", http.StatusBadRequest, rec.Code)
+		}
+	})
+
 	t.Run("app returns unexpected error - responds 500", func(t *testing.T) {
 		mockApp := &app.MockApp{}
 		mockApp.StartJobMock.Err = errors.New("unexpected failure")
