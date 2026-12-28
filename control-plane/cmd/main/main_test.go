@@ -45,6 +45,7 @@ func TestRegisterRoutes(t *testing.T) {
 	}{
 		{http.MethodPost, "/jobs", &mockController.StartJobMock.Called},
 		{http.MethodDelete, "/jobs/123", &mockController.StopJobMock.Called},
+		{http.MethodDelete, "/jobs/", &mockController.StopJobMock.Called},
 		{http.MethodGet, "/jobs", &mockController.GetJobsMock.Called},
 		{http.MethodGet, "/jobs/123/logs", &mockController.GetJobLogsMock.Called},
 		{http.MethodGet, "/jobs/123/resources", &mockController.GetJobResourcesMock.Called},

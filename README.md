@@ -30,3 +30,48 @@ Each component contains its own `README.md` describing its architecture and stru
 Additional architecture diagrams and design documentation are available in the `docs/` directories within each component.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines.
+
+## Docker Development and Testing
+
+Docker and Docker Compose are the only project runtimes required on the host.
+
+Build and start the complete application:
+
+```bash
+docker compose build
+docker compose up -d
+```
+
+Services and host ports:
+
+| Service | Host URL | Container network |
+|---|---|---|
+| Control plane | http://localhost:8080 | `http://control-plane:8080` |
+| Data plane | http://localhost:8000 | `http://data-plane:8080` |
+| Frontend CLI | - | `frontend` |
+
+Run a frontend CLI command inside the container:
+
+```bash
+docker compose exec frontend npm start -- list
+docker compose exec frontend npm start -- submit //workspace/playground/workloads/hello_python/job.json
+```
+
+Run the complete Playground test suite in a container:
+
+```bash
+docker compose --profile test run --rm playground
+```
+
+View or stop the environment:
+
+```bash
+docker compose logs -f
+docker compose down
+```
+
+To remove the persisted control-plane code volume as well:
+
+```bash
+docker compose down -v
+```

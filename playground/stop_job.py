@@ -1,4 +1,5 @@
 import socket
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -8,19 +9,21 @@ ROOT = Path(__file__).resolve().parent.parent
 
 CLIENT_DIR = ROOT / "client"
 
-DATA_PLANE_PORT = 8000
-CONTROL_PLANE_PORT = 8080
+DATA_PLANE_HOST = os.getenv("DATA_PLANE_HOST", "localhost")
+DATA_PLANE_PORT = int(os.getenv("DATA_PLANE_PORT", "8000"))
+CONTROL_PLANE_HOST = os.getenv("CONTROL_PLANE_HOST", "localhost")
+CONTROL_PLANE_PORT = int(os.getenv("CONTROL_PLANE_PORT", "8080"))
 
 
 def check_services():
     print("\n========== CHECK GT-CLOUD SERVICES ==========\n", flush=True)
 
-    for name, port in [
-        ("Rust data plane", DATA_PLANE_PORT),
-        ("Go control plane", CONTROL_PLANE_PORT),
+    for name, host, port in [
+        ("Rust data plane", DATA_PLANE_HOST, DATA_PLANE_PORT),
+        ("Go control plane", CONTROL_PLANE_HOST, CONTROL_PLANE_PORT),
     ]:
         try:
-            with socket.create_connection(("localhost", port), timeout=2):
+            with socket.create_connection((host, port), timeout=2):
                 print(f"{name} is running.", flush=True)
 
         except OSError:

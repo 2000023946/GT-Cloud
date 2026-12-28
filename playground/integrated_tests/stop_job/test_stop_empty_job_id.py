@@ -1,7 +1,8 @@
 
+import os
 import requests
 
-CONTROL_PLANE_URL = "http://localhost:8080"
+CONTROL_PLANE_URL = os.getenv("GTCLOUD_API_URL", "http://localhost:8080")
 
 
 def test_stop_empty_job_id():
