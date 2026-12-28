@@ -9,6 +9,14 @@ services:
     privileged: true
     ports:
       - "8000:8080"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/jobs', timeout=2).read()"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    networks:
+      - gt-cloud
     restart: unless-stopped
 
   control-plane:
@@ -21,6 +29,72 @@ services:
       - "8080:8080"
     environment:
       DATA_PLANE_URL: http://data-plane:8080
+      CODE_DIRECTORY: /app/code_storage
     depends_on:
-      - data-plane
+      data-plane:
+        condition: service_healthy
+    volumes:
+      - control-plane-code:/app/code_storage
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/jobs"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    networks:
+      - gt-cloud
     restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    image: gt-cloud-frontend
+    container_name: gt-cloud-frontend
+    environment:
+      GTCLOUD_API_URL: http://control-plane:8080
+    depends_on:
+      control-plane:
+        condition: service_healthy
+    volumes:
+      - ./playground:/workspace/playground:ro
+    working_dir: /app
+    command: ["sh", "-c", "tail -f /dev/null"]
+    networks:
+      - gt-cloud
+
+  playground:
+    profiles:
+      - test
+    build:
+      context: .
+      dockerfile: playground/Dockerfile
+    image: gt-cloud-playground
+    container_name: gt-cloud-playground
+    environment:
+      GTCLOUD_API_URL: http://control-plane:8080
+      DATA_PLANE_HOST: data-plane
+      DATA_PLANE_PORT: "8080"
+      CONTROL_PLANE_HOST: control-plane
+      CONTROL_PLANE_PORT: "8080"
+    depends_on:
+      data-plane:
+        condition: service_healthy
+      control-plane:
+        condition: service_healthy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    working_dir: /workspace/playground
+    command:
+      - sh
+      - -c
+      - python3 -c "import time,urllib.request; urls=['http://control-plane:8080/jobs','http://data-plane:8080/jobs']; deadline=time.time()+120; exec('while time.time()<deadline:\\n try:\\n  [urllib.request.urlopen(u, timeout=2).read() for u in urls]\\n  break\\n except Exception:\\n  time.sleep(2)\\nelse:\\n raise RuntimeError(\"GT-Cloud services did not become ready\")')" && python3 run_integration_tests.py
+    networks:
+      - gt-cloud
+
+networks:
+  gt-cloud:
+    driver: bridge
+
+volumes:
+  control-plane-code:

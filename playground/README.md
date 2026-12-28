@@ -12,19 +12,31 @@ You can use the playground to:
 
 ## 1. Prerequisites
 
-Before using the playground, make sure you have:
+The supported development workflow requires only Docker and Docker Compose. Python,
+Node.js, npm, Docker CLI, and project dependencies are provided by the containers.
 
-- Go installed.
-- Docker installed and running.
-- Python 3 installed.
-- Node.js and npm installed.
-
-Install the TypeScript client dependencies and build the client from the repository root:
+From the repository root, build and start the services:
 
 ```bash
-cd client
-npm install
-npm run build
+docker compose build
+docker compose up -d
+```
+
+Run all Playground integration tests without installing Python or Node locally:
+
+```bash
+docker compose --profile test run --rm playground
+```
+
+Run a Playground utility inside the container:
+
+```bash
+docker compose exec frontend npm start -- list
+docker compose --profile test run --rm playground python3 get_jobs.py
+docker compose --profile test run --rm playground python3 start_job.py workloads/hello_python
+docker compose --profile test run --rm playground python3 get_job_logs.py <job-id>
+docker compose --profile test run --rm playground python3 get_job_resources.py <job-id>
+docker compose --profile test run --rm playground python3 stop_job.py <job-id>
 ```
 ## 2. Start GT-Cloud
 

@@ -2,23 +2,26 @@ import socket
 import subprocess
 import sys
 import json
+import os
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT_DIR = ROOT / "client"
 
-DATA_PLANE_PORT = 8000
-CONTROL_PLANE_PORT = 8080
+DATA_PLANE_HOST = os.getenv("DATA_PLANE_HOST", "localhost")
+DATA_PLANE_PORT = int(os.getenv("DATA_PLANE_PORT", "8000"))
+CONTROL_PLANE_HOST = os.getenv("CONTROL_PLANE_HOST", "localhost")
+CONTROL_PLANE_PORT = int(os.getenv("CONTROL_PLANE_PORT", "8080"))
 
 
 def check_services():
-    for port, service in [
-        (DATA_PLANE_PORT, "Data plane"),
-        (CONTROL_PLANE_PORT, "Control plane"),
+    for host, port, service in [
+        (DATA_PLANE_HOST, DATA_PLANE_PORT, "Data plane"),
+        (CONTROL_PLANE_HOST, CONTROL_PLANE_PORT, "Control plane"),
     ]:
         try:
-            with socket.create_connection(("localhost", port), timeout=2):
+            with socket.create_connection((host, port), timeout=2):
                 print(f"{service} is running on port {port}.")
         except OSError:
             raise RuntimeError(

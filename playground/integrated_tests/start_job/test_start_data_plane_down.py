@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import os
 import time
 import urllib.request
 from pathlib import Path
@@ -74,7 +75,9 @@ def wait_for_data_plane(timeout_seconds=300):
 
     while time.time() < deadline:
         try:
-            url = f"http://localhost:{DATA_PLANE_PORT}/jobs"
+            data_plane_host = os.getenv("DATA_PLANE_HOST", "localhost")
+            data_plane_port = int(os.getenv("DATA_PLANE_PORT", "8000"))
+            url = f"http://{data_plane_host}:{data_plane_port}/jobs"
             with urllib.request.urlopen(url, timeout=2) as response:
                 if response.status == 200:
                     return

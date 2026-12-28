@@ -42,6 +42,9 @@ func registerRoutes(mux *http.ServeMux, jobController controllers.IJobController
 	mux.HandleFunc("DELETE /jobs/{id}", jobController.StopJob)
 	log.Println("[HTTP] Registered DELETE /jobs/{id}")
 
+	mux.HandleFunc("DELETE /jobs/", jobController.StopJob)
+	log.Println("[HTTP] Registered DELETE /jobs/ (missing job id)")
+
 	mux.HandleFunc("GET /jobs", jobController.GetJobs)
 	log.Println("[HTTP] Registered GET /jobs")
 
