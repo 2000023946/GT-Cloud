@@ -7,6 +7,7 @@ import (
 	code_repository "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/code_repository/mock"
 	data_plane "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/data_plane/mock"
 	service_repository "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/service_repository/mock"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
 )
 
 func TestStopJobUseCaseSuccess(t *testing.T) {
@@ -61,10 +62,62 @@ func TestStopJobUseCaseSuccess(t *testing.T) {
 	}
 }
 
-func TestStopJobUseCaseDataPlaneError(t *testing.T) {
+func TestStopJobUseCaseDataPlaneNotFound(t *testing.T) {
 	repo := &service_repository.MockServiceRepository{}
 	dataPlane := &data_plane.MockDataPlane{}
-	dataPlane.DeleteJobMethod.Err = errors.New("data plane deletion failed")
+	dataPlane.DeleteJobMethod.Err = &application.DataPlaneError{
+		StatusCode: 404,
+		Body:       "job not found",
+	}
+
+	codeRepo := &code_repository.MockCodeRepository{}
+
+	useCase := StopJobUseCase{
+		serviceRepo: repo,
+		dataPlane:   dataPlane,
+		codeRepo:    codeRepo,
+	}
+
+	response := useCase.Execute(StopJobRequest{JobID: "job-123"})
+
+	if response.IsSuccess || !response.IsError {
+		t.Errorf("expected an error response")
+	}
+
+	if response.ErrorType != StopJobNotFound {
+		t.Errorf("expected error type %q, got %q", StopJobNotFound, response.ErrorType)
+	}
+
+	if response.Message != "data plane request failed: HTTP 404: job not found" {
+		t.Errorf("expected message %q, got %q",
+			"data plane request failed: HTTP 404: job not found",
+			response.Message)
+	}
+
+	if dataPlane.DeleteJobMethod.CallCount != 1 {
+		t.Errorf("expected 1 data plane DeleteJob call, got %d", dataPlane.DeleteJobMethod.CallCount)
+	}
+
+	if repo.GetMethod.CallCount != 0 {
+		t.Errorf("expected repository Get not to be called, got %d calls", repo.GetMethod.CallCount)
+	}
+
+	if codeRepo.DeleteMethod.CallCount != 0 {
+		t.Errorf("expected code repository Delete not to be called, got %d calls", codeRepo.DeleteMethod.CallCount)
+	}
+
+	if repo.DeleteMethod.CallCount != 0 {
+		t.Errorf("expected service repository Delete not to be called, got %d calls", repo.DeleteMethod.CallCount)
+	}
+}
+
+func TestStopJobUseCaseDataPlaneSystemError(t *testing.T) {
+	repo := &service_repository.MockServiceRepository{}
+	dataPlane := &data_plane.MockDataPlane{}
+	dataPlane.DeleteJobMethod.Err = &application.DataPlaneError{
+		StatusCode: 500,
+		Body:       "internal server error",
+	}
 
 	codeRepo := &code_repository.MockCodeRepository{}
 
@@ -84,8 +137,14 @@ func TestStopJobUseCaseDataPlaneError(t *testing.T) {
 		t.Errorf("expected error type %q, got %q", StopJobDataPlaneFailed, response.ErrorType)
 	}
 
-	if response.Message != "data plane deletion failed" {
-		t.Errorf("expected message %q, got %q", "data plane deletion failed", response.Message)
+	if response.Message != "data plane request failed: HTTP 500: internal server error" {
+		t.Errorf("expected message %q, got %q",
+			"data plane request failed: HTTP 500: internal server error",
+			response.Message)
+	}
+
+	if dataPlane.DeleteJobMethod.CallCount != 1 {
+		t.Errorf("expected 1 data plane DeleteJob call, got %d", dataPlane.DeleteJobMethod.CallCount)
 	}
 
 	if repo.GetMethod.CallCount != 0 {

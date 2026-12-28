@@ -1,22 +1,43 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::applications::stop_job::stop_job_response::{StopJobError, StopJobResponse};
+    use crate::applications::stop_job::stop_job_response::{
+        StopJobError, StopJobResponse,
+    };
 
-use super::*;
+    use super::*;
 
     #[test]
-    fn create_error_runtime_stop_failed() {
+    fn create_error_job_not_found() {
         let response = StopJobResponse::create_error(
-            StopJobError::RuntimeStopFailed("Runtime error".to_string()),
+            StopJobError::JobNotFound("job-1".to_string()),
         );
 
         assert!(response.is_error);
-        assert_eq!(response.message, "Runtime stop failed: Runtime error");
+        assert_eq!(response.message, "Job not found: job-1");
 
         assert!(matches!(
             response.error,
-            Some(StopJobError::RuntimeStopFailed(message))
+            Some(StopJobError::JobNotFound(job_id))
+                if job_id == "job-1"
+        ));
+    }
+
+    #[test]
+    fn create_error_runtime_system_error() {
+        let response = StopJobResponse::create_error(
+            StopJobError::RuntimeSystemError("Runtime error".to_string()),
+        );
+
+        assert!(response.is_error);
+        assert_eq!(
+            response.message,
+            "Runtime system error: Runtime error"
+        );
+
+        assert!(matches!(
+            response.error,
+            Some(StopJobError::RuntimeSystemError(message))
                 if message == "Runtime error"
         ));
     }
@@ -90,17 +111,33 @@ use super::*;
     }
 
     #[test]
-    fn create_error_preserves_empty_error_message() {
+    fn create_error_preserves_empty_job_not_found_message() {
         let response = StopJobResponse::create_error(
-            StopJobError::RuntimeStopFailed(String::new()),
+            StopJobError::JobNotFound(String::new()),
         );
 
         assert!(response.is_error);
-        assert_eq!(response.message, "Runtime stop failed: ");
+        assert_eq!(response.message, "Job not found: ");
 
         assert!(matches!(
             response.error,
-            Some(StopJobError::RuntimeStopFailed(message))
+            Some(StopJobError::JobNotFound(job_id))
+                if job_id.is_empty()
+        ));
+    }
+
+    #[test]
+    fn create_error_preserves_empty_runtime_system_error_message() {
+        let response = StopJobResponse::create_error(
+            StopJobError::RuntimeSystemError(String::new()),
+        );
+
+        assert!(response.is_error);
+        assert_eq!(response.message, "Runtime system error: ");
+
+        assert!(matches!(
+            response.error,
+            Some(StopJobError::RuntimeSystemError(message))
                 if message.is_empty()
         ));
     }

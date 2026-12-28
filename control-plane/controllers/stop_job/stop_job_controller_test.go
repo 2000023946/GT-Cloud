@@ -73,12 +73,16 @@ func TestStopJob(t *testing.T) {
 		}
 	})
 
+	t.Run("job not found - returns 404", func(t *testing.T) {
+		testStopJobErrorStatus(t, stop_job.StopJobNotFound, http.StatusNotFound)
+	})
+
 	t.Run("data plane error - returns 500", func(t *testing.T) {
 		testStopJobErrorStatus(t, stop_job.StopJobDataPlaneFailed, http.StatusInternalServerError)
 	})
 
-	t.Run("service retrieval error - returns 404", func(t *testing.T) {
-		testStopJobErrorStatus(t, stop_job.StopJobServiceRetrievalFailed, http.StatusNotFound)
+	t.Run("service retrieval error - returns 500", func(t *testing.T) {
+		testStopJobErrorStatus(t, stop_job.StopJobServiceRetrievalFailed, http.StatusInternalServerError)
 	})
 
 	t.Run("code deletion error - returns 500", func(t *testing.T) {

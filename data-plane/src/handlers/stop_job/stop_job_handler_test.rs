@@ -55,6 +55,8 @@ mod tests {
         (status, body.to_vec())
     }
 
+    // SUCCESS
+
     #[tokio::test]
     async fn stop_job_success() {
         let app: Arc<dyn IApp> =
@@ -72,10 +74,33 @@ mod tests {
         assert!(response.error.is_none());
     }
 
+    // JOB NOT FOUND
+
     #[tokio::test]
-    async fn stop_job_runtime_stop_failed() {
+    async fn stop_job_not_found() {
         let app: Arc<dyn IApp> =
-            Arc::new(MockApp::new(MockResponse::RuntimeStopFailed));
+            Arc::new(MockApp::new(MockResponse::JobNotFound));
+
+        let (status, body) =
+            execute_handler(app, "job-456").await;
+
+        let response: StopJobResponse =
+            serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(response.is_error);
+        assert!(matches!(
+            response.error,
+            Some(StopJobError::JobNotFound(_))
+        ));
+    }
+
+    // RUNTIME SYSTEM ERROR
+
+    #[tokio::test]
+    async fn stop_job_runtime_system_error() {
+        let app: Arc<dyn IApp> =
+            Arc::new(MockApp::new(MockResponse::RuntimeSystemError));
 
         let (status, body) =
             execute_handler(app, "job-456").await;
@@ -85,15 +110,13 @@ mod tests {
 
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert!(response.is_error);
-        assert_eq!(
-            response.message,
-            "Runtime stop failed: Mock runtime stop failure"
-        );
         assert!(matches!(
             response.error,
-            Some(StopJobError::RuntimeStopFailed(_))
+            Some(StopJobError::RuntimeSystemError(_))
         ));
     }
+
+    // RUNTIME CLEANUP
 
     #[tokio::test]
     async fn stop_job_runtime_cleanup_failed() {
@@ -114,6 +137,8 @@ mod tests {
         ));
     }
 
+    // RESOURCE STOP
+
     #[tokio::test]
     async fn stop_job_resource_stop_failed() {
         let app: Arc<dyn IApp> =
@@ -132,6 +157,8 @@ mod tests {
             Some(StopJobError::ResourceStopFailed(_))
         ));
     }
+
+    // CODE DELETION
 
     #[tokio::test]
     async fn stop_job_code_deletion_failed() {

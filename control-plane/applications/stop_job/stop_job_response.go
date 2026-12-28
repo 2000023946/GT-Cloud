@@ -1,12 +1,14 @@
+
 package stop_job
 
 type StopJobErrorType string
 
 const (
+	StopJobNotFound               StopJobErrorType = "NOT_FOUND"
 	StopJobDataPlaneFailed        StopJobErrorType = "DATA_PLANE_FAILED"
 	StopJobServiceRetrievalFailed StopJobErrorType = "SERVICE_RETRIEVAL_FAILED"
-	StopJobCodeDeletionFailed     StopJobErrorType = "CODE_DELETION_FAILED"
-	StopJobServiceDeletionFailed  StopJobErrorType = "SERVICE_DELETION_FAILED"
+	StopJobCodeDeletionFailed    StopJobErrorType = "CODE_DELETION_FAILED"
+	StopJobServiceDeletionFailed StopJobErrorType = "SERVICE_DELETION_FAILED"
 )
 
 type StopJobResponse struct {
