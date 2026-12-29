@@ -82,3 +82,30 @@ func TestGetJobLogsResponseDataPlaneError(t *testing.T) {
 			GetJobLogsDataPlaneFailed, response.ErrorType)
 	}
 }
+
+func TestGetJobLogsResponseJobNotFound(t *testing.T) {
+	message := "Job not found!"
+
+	response := GetJobLogsResponseError(message, GetJobLogsJobNotFound)
+
+	if !response.IsError {
+		t.Errorf("expected IsError to be true, got false")
+	}
+
+	if response.Message != message {
+		t.Errorf("expected Message %q, got %q", message, response.Message)
+	}
+
+	if response.Stdout != "" {
+		t.Errorf("expected empty stdout, got %q", response.Stdout)
+	}
+
+	if response.Stderr != "" {
+		t.Errorf("expected empty stderr, got %q", response.Stderr)
+	}
+
+	if response.ErrorType != GetJobLogsJobNotFound {
+		t.Errorf("expected ErrorType %q, got %q",
+			GetJobLogsJobNotFound, response.ErrorType)
+	}
+}

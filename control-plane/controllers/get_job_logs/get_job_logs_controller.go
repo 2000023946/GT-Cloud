@@ -36,6 +36,8 @@ func getJobLogsErrorStatus(errorType get_job_logs.GetJobLogsErrorType) int {
 	switch errorType {
 	case get_job_logs.GetJobLogsValidationFailed:
 		return http.StatusBadRequest
+	case get_job_logs.GetJobLogsJobNotFound:
+		return http.StatusNotFound
 	case get_job_logs.GetJobLogsDataPlaneFailed:
 		return http.StatusInternalServerError
 	default:

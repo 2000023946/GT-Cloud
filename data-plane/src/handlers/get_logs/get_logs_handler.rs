@@ -44,17 +44,17 @@ pub async fn get_logs_handler(
     let status = match response.error.as_ref().unwrap() {
         GetJobLogsError::DirectoryCreationFailed(error) => {
             println!("[GetJobLogsHandler] DirectoryCreationFailed: {:?}", error);
-            StatusCode::INTERNAL_SERVER_ERROR
+            StatusCode::NOT_FOUND
         }
 
         GetJobLogsError::StderrRetrievalFailed(error) => {
             println!("[GetJobLogsHandler] StderrRetrievalFailed: {:?}", error);
-            StatusCode::INTERNAL_SERVER_ERROR
+            StatusCode::NOT_FOUND
         }
 
         GetJobLogsError::StdoutRetrievalFailed(error) => {
             println!("[GetJobLogsHandler] StdoutRetrievalFailed: {:?}", error);
-            StatusCode::INTERNAL_SERVER_ERROR
+            StatusCode::NOT_FOUND
         }
     };
 

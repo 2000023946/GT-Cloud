@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/job_logs"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
 )
 
 type GetJobLogsResponse struct {
@@ -31,11 +32,10 @@ func (g *getJobLogs) execute(jobID string) (job_logs.JobLogs, error) {
 	}
 
 	if result.StatusCode < 200 || result.StatusCode >= 300 {
-		return job_logs.JobLogs{}, fmt.Errorf(
-			"get job logs failed: HTTP %d: %s",
-			result.StatusCode,
-			string(result.Body),
-		)
+		return job_logs.JobLogs{}, &application.DataPlaneError{
+			StatusCode: result.StatusCode,
+			Body:       string(result.Body),
+		}
 	}
 
 	var response GetJobLogsResponse

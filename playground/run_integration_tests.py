@@ -1,35 +1,78 @@
+
 import subprocess
 import sys
 from pathlib import Path
 
 
 PLAYGROUND_DIR = Path(__file__).resolve().parent
-TESTS = [
-    PLAYGROUND_DIR / "test_playground.py",
-    PLAYGROUND_DIR / "integrated_tests" / "stop_job" / "test_stop_empty_job_id.py",
-    PLAYGROUND_DIR / "integrated_tests" / "start_job" / "test_start_data_plane_down.py",
-]
+INTEGRATION_TESTS_DIR = PLAYGROUND_DIR / "integrated_tests"
 
 
 def main():
+    if not INTEGRATION_TESTS_DIR.exists():
+        print("ERROR: integrated_tests directory not found.", flush=True)
+        sys.exit(1)
+
+    test_files = sorted(
+        INTEGRATION_TESTS_DIR.rglob("test_*.py")
+    )
+
+    if not test_files:
+        print("ERROR: No integration tests found.", flush=True)
+        sys.exit(1)
+
     failures = []
 
-    for test_file in TESTS:
-        print(f"\nRunning {test_file.relative_to(PLAYGROUND_DIR)}", flush=True)
+    print(f"Discovered {len(test_files)} integration tests.", flush=True)
+
+    for test_file in test_files:
+        relative_path = test_file.relative_to(PLAYGROUND_DIR)
+
+        print(f"\n{'=' * 60}", flush=True)
+        print(f"Running: {relative_path}", flush=True)
+        print(f"{'=' * 60}", flush=True)
+
         result = subprocess.run(
             [sys.executable, str(test_file)],
             cwd=PLAYGROUND_DIR,
+            capture_output=True,
+            text=True,
         )
+
         if result.returncode != 0:
-            failures.append(test_file.relative_to(PLAYGROUND_DIR).as_posix())
+            failures.append(relative_path.as_posix())
+
+            print(f"\nFAILED: {relative_path}", flush=True)
+            print("\n========== FAILURE OUTPUT ==========", flush=True)
+
+            if result.stdout:
+                print(result.stdout, flush=True)
+
+            if result.stderr:
+                print(result.stderr, file=sys.stderr, flush=True)
+
+            print("========== END FAILURE OUTPUT ==========", flush=True)
+
+        else:
+            print(f"\nPASSED: {relative_path}", flush=True)
+
+    print(f"\n{'=' * 60}", flush=True)
+    print("INTEGRATION TEST SUMMARY")
+    print(f"{'=' * 60}", flush=True)
+
+    print(f"Total tests: {len(test_files)}", flush=True)
+    print(f"Passed: {len(test_files) - len(failures)}", flush=True)
+    print(f"Failed: {len(failures)}", flush=True)
 
     if failures:
-        print("\nFAILED INTEGRATION TESTS:", flush=True)
+        print("\nFAILED TESTS:", flush=True)
+
         for failure in failures:
             print(f"  - {failure}", flush=True)
+
         sys.exit(1)
 
-    print("\nALL PLAYGROUND INTEGRATION TESTS PASSED.", flush=True)
+    print("\nALL INTEGRATION TESTS PASSED.", flush=True)
 
 
 if __name__ == "__main__":
