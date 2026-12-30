@@ -6,6 +6,7 @@ import (
 
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/domain/job_logs"
 	data_plane "github.gatech.edu/mabucar3/GT-Cloud/control-plane/infrastructure/data_plane/mock"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
 )
 
 func TestGetJobLogsUseCaseExecute(t *testing.T) {
@@ -41,6 +42,28 @@ func TestGetJobLogsUseCaseExecute(t *testing.T) {
 			name:              "data plane error",
 			request:           GetJobLogsRequest{JobId: "job-456"},
 			mockError:         errors.New("failed to retrieve logs"),
+			expectCall:        true,
+			expectedError:     true,
+			expectedErrorType: GetJobLogsDataPlaneFailed,
+		},
+		{
+			name:    "job not found",
+			request: GetJobLogsRequest{JobId: "job-404"},
+			mockError: &application.DataPlaneError{
+				StatusCode: 404,
+				Body:       "job not found",
+			},
+			expectCall:        true,
+			expectedError:     true,
+			expectedErrorType: GetJobLogsJobNotFound,
+		},
+		{
+			name:    "data plane server error",
+			request: GetJobLogsRequest{JobId: "job-500"},
+			mockError: &application.DataPlaneError{
+				StatusCode: 500,
+				Body:       "internal server error",
+			},
 			expectCall:        true,
 			expectedError:     true,
 			expectedErrorType: GetJobLogsDataPlaneFailed,

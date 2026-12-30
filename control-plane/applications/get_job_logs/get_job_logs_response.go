@@ -3,8 +3,9 @@ package get_job_logs
 type GetJobLogsErrorType string
 
 const (
-	GetJobLogsValidationFailed GetJobLogsErrorType = "VALIDATION_FAILED"
-	GetJobLogsDataPlaneFailed  GetJobLogsErrorType = "DATA_PLANE_FAILED"
+	GetJobLogsValidationFailed  GetJobLogsErrorType = "VALIDATION_FAILED"
+	GetJobLogsDataPlaneFailed   GetJobLogsErrorType = "DATA_PLANE_FAILED"
+	GetJobLogsJobNotFound       GetJobLogsErrorType = "JOB_NOT_FOUND"
 )
 
 type GetJobLogsResponse struct {

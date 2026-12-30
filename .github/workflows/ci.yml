@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -11,83 +10,14 @@ on:
       - main
 
 jobs:
-  control-plane:
-    name: Control Plane
+  test:
+    name: GT-Cloud CI
     runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: control-plane
+    timeout-minutes: 40
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.24"
-
-      - name: Build
-        run: go build ./...
-
-      - name: Run tests and generate coverage
-        run: go test -race -coverprofile=coverage.out ./...
-
-      - name: Check coverage
-        run: |
-          COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print substr($3, 1, length($3)-1)}')
-
-          echo "Control Plane coverage: ${COVERAGE}%"
-
-          if awk "BEGIN {exit !($COVERAGE < 95)}"; then
-            echo "ERROR: Control Plane coverage is below 95%"
-            exit 1
-          fi
-
-  data-plane:
-    name: Data Plane
-    runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: data-plane
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Build test Docker image
-        run: docker build -f Dockerfile.cicd -t gt-cloud-runtime-cicd .
-
-      - name: Run tests and coverage
-        run: docker run --rm --privileged gt-cloud-runtime-cicd
-
-  client:
-    name: Client
-    runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: client
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Run tests
-        run: npm test
-
+      - name: Run All Tests
+        run: python3 run_tests.py

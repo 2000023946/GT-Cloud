@@ -110,6 +110,15 @@ func run() error {
 
 	registerRoutes(mux, jobController)
 
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/jobs//logs" {
+			http.Error(w, "missing job id", http.StatusBadRequest)
+			return
+		}
+
+		mux.ServeHTTP(w, r)
+	})
+
 	addr := getEnvOrDefault("PORT", ":8080")
 
 	log.Println("======================================")
@@ -118,7 +127,7 @@ func run() error {
 	log.Println("[HTTP] Waiting for incoming requests...")
 	log.Println("======================================")
 
-	if err := startServer(addr, mux); err != nil {
+	if err := startServer(addr, handler); err != nil {
 		return fmt.Errorf("server failed: %w", err)
 	}
 

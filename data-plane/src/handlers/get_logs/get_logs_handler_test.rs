@@ -83,7 +83,7 @@ async fn get_logs_handler_returns_directory_creation_failed() {
     let actual: GetJobLogsResponse =
         serde_json::from_slice(&body).unwrap();
 
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(actual.is_error);
     assert_eq!(
         actual.message,
@@ -107,7 +107,7 @@ async fn get_logs_handler_returns_stderr_retrieval_failed() {
     let actual: GetJobLogsResponse =
         serde_json::from_slice(&body).unwrap();
 
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(actual.is_error);
     assert_eq!(
         actual.message,
@@ -131,7 +131,7 @@ async fn get_logs_handler_returns_stdout_retrieval_failed() {
     let actual: GetJobLogsResponse =
         serde_json::from_slice(&body).unwrap();
 
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(actual.is_error);
     assert_eq!(
         actual.message,

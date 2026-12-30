@@ -83,6 +83,15 @@ func TestGetJobLogsController(t *testing.T) {
 		testGetJobLogsErrorResponse(t, expected, http.StatusBadRequest)
 	})
 
+	t.Run("job not found - returns 404", func(t *testing.T) {
+		expected := get_job_logs.GetJobLogsResponseError(
+			"Job not found!",
+			get_job_logs.GetJobLogsJobNotFound,
+		)
+
+		testGetJobLogsErrorResponse(t, expected, http.StatusNotFound)
+	})
+
 	t.Run("data plane error - returns 500", func(t *testing.T) {
 		expected := get_job_logs.GetJobLogsResponseError(
 			"Job Logs could not be fetched!",

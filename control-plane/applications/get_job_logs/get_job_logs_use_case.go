@@ -1,6 +1,8 @@
 package get_job_logs
 
 import (
+	"errors"
+
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
 )
 
@@ -22,6 +24,15 @@ func (s *GetJobLogsUseCase) Execute(request GetJobLogsRequest) GetJobLogsRespons
 
 	jobLogs, err := s.DataPlane.GetJobLogs(request.JobId)
 	if err != nil {
+		var dataPlaneErr *application.DataPlaneError
+
+		if errors.As(err, &dataPlaneErr) && dataPlaneErr != nil && dataPlaneErr.StatusCode == 404 {
+			return GetJobLogsResponseError(
+				"Job not found!",
+				GetJobLogsJobNotFound,
+			)
+		}
+
 		return GetJobLogsResponseError(
 			"Job Logs could not be fetched!",
 			GetJobLogsDataPlaneFailed,

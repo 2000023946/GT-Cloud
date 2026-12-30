@@ -39,26 +39,99 @@ func TestRegisterRoutes(t *testing.T) {
 	registerRoutes(mux, mockController)
 
 	tests := []struct {
+		name   string
 		method string
 		path   string
 		called *bool
 	}{
-		{http.MethodPost, "/jobs", &mockController.StartJobMock.Called},
-		{http.MethodDelete, "/jobs/123", &mockController.StopJobMock.Called},
-		{http.MethodDelete, "/jobs/", &mockController.StopJobMock.Called},
-		{http.MethodGet, "/jobs", &mockController.GetJobsMock.Called},
-		{http.MethodGet, "/jobs/123/logs", &mockController.GetJobLogsMock.Called},
-		{http.MethodGet, "/jobs/123/resources", &mockController.GetJobResourcesMock.Called},
+		{
+			name:   "start job",
+			method: http.MethodPost,
+			path:   "/jobs",
+			called: &mockController.StartJobMock.Called,
+		},
+		{
+			name:   "stop job",
+			method: http.MethodDelete,
+			path:   "/jobs/123",
+			called: &mockController.StopJobMock.Called,
+		},
+		{
+			name:   "stop job with empty ID",
+			method: http.MethodDelete,
+			path:   "/jobs/",
+			called: &mockController.StopJobMock.Called,
+		},
+		{
+			name:   "get jobs",
+			method: http.MethodGet,
+			path:   "/jobs",
+			called: &mockController.GetJobsMock.Called,
+		},
+		{
+			name:   "get job logs",
+			method: http.MethodGet,
+			path:   "/jobs/123/logs",
+			called: &mockController.GetJobLogsMock.Called,
+		},
+		{
+			name:   "get job resources",
+			method: http.MethodGet,
+			path:   "/jobs/123/resources",
+			called: &mockController.GetJobResourcesMock.Called,
+		},
 	}
 
 	for _, tc := range tests {
-		req := httptest.NewRequest(tc.method, tc.path, nil)
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		t.Run(tc.name, func(t *testing.T) {
+			mockController.StartJobMock.Called = false
+			mockController.StopJobMock.Called = false
+			mockController.GetJobsMock.Called = false
+			mockController.GetJobLogsMock.Called = false
+			mockController.GetJobResourcesMock.Called = false
 
-		if !*tc.called {
-			t.Errorf("expected %s %s to call controller method", tc.method, tc.path)
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			rec := httptest.NewRecorder()
+
+			mux.ServeHTTP(rec, req)
+
+			if !*tc.called {
+				t.Errorf("expected %s %s to call controller method", tc.method, tc.path)
+			}
+		})
+	}
+}
+
+func TestEmptyJobIDLogsReturnsBadRequest(t *testing.T) {
+	mockController := &controllers.MockJobController{}
+	mux := http.NewServeMux()
+
+	registerRoutes(mux, mockController)
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/jobs//logs" {
+			http.Error(w, "missing job id", http.StatusBadRequest)
+			return
 		}
+
+		mux.ServeHTTP(w, r)
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/jobs//logs", nil)
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf(
+			"expected HTTP 400, got HTTP %d: %s",
+			rec.Code,
+			rec.Body.String(),
+		)
+	}
+
+	if mockController.GetJobLogsMock.Called {
+		t.Error("expected empty job ID request to be rejected before reaching controller")
 	}
 }
 

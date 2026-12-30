@@ -15,7 +15,7 @@ func TestGetJobLogsSuccess(t *testing.T) {
 	httpAdapter := &http_adapter.MockHttpAdapter{}
 	httpAdapter.GetMethod.ReturnValue = application.HttpResponse{
 		StatusCode: 200,
-		Body:       []byte(`{"is_error":false,"message":"","stdout":"Hello from workload","stderr":"" ,"error":null}`),
+		Body:       []byte(`{"is_error":false,"message":"","stdout":"Hello from workload","stderr":"","error":null}`),
 	}
 
 	jsonAdapter := &json_adapter.MockJsonAdapter{}
@@ -87,12 +87,58 @@ func TestGetJobLogsHTTPFailure(t *testing.T) {
 		t.Errorf("expected empty logs, got %+v", result)
 	}
 
-	if !strings.Contains(err.Error(), "HTTP 500") {
-		t.Fatalf("expected HTTP status in error, got: %v", err)
+	var dataPlaneErr *application.DataPlaneError
+
+	if !errors.As(err, &dataPlaneErr) {
+		t.Fatalf("expected application.DataPlaneError, got: %T: %v", err, err)
 	}
 
-	if !strings.Contains(err.Error(), "internal server error") {
-		t.Fatalf("expected response body in error, got: %v", err)
+	if dataPlaneErr.StatusCode != 500 {
+		t.Errorf("expected status code 500, got %d", dataPlaneErr.StatusCode)
+	}
+
+	if !strings.Contains(dataPlaneErr.Body, "internal server error") {
+		t.Errorf("expected response body in error, got: %s", dataPlaneErr.Body)
+	}
+}
+
+func TestGetJobLogsNotFound(t *testing.T) {
+	httpAdapter := &http_adapter.MockHttpAdapter{}
+	httpAdapter.GetMethod.ReturnValue = application.HttpResponse{
+		StatusCode: 404,
+		Body:       []byte(`{"is_error":true,"message":"Stderr retrieval failed: FileNotFound"}`),
+	}
+
+	client := newDataPlaneClient(
+		"http://localhost:8000",
+		&json_adapter.MockJsonAdapter{},
+		httpAdapter,
+	)
+
+	getJobLogs := newGetJobLogs(client)
+
+	result, err := getJobLogs.execute("nonexistent-job-id")
+
+	if err == nil {
+		t.Fatal("expected error for HTTP 404")
+	}
+
+	if result != (job_logs.JobLogs{}) {
+		t.Errorf("expected empty logs, got %+v", result)
+	}
+
+	var dataPlaneErr *application.DataPlaneError
+
+	if !errors.As(err, &dataPlaneErr) {
+		t.Fatalf("expected application.DataPlaneError, got: %T: %v", err, err)
+	}
+
+	if dataPlaneErr.StatusCode != 404 {
+		t.Errorf("expected status code 404, got %d", dataPlaneErr.StatusCode)
+	}
+
+	if !strings.Contains(dataPlaneErr.Body, "FileNotFound") {
+		t.Errorf("expected FileNotFound in response body, got: %s", dataPlaneErr.Body)
 	}
 }
 
