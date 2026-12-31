@@ -1,18 +1,48 @@
+# ==========================================
 # Rust
+# ==========================================
 data-plane/target/
+data-plane/coverage-html/
 
+# ==========================================
 # Go
+# ==========================================
 control-plane/coverage.out
 control-plane/cmd/main/code_storage/
 
-# Rust coverage
-data-plane/coverage-html/
-
+# ==========================================
 # Node.js / TypeScript
+# ==========================================
 client/node_modules/
 client/dist/
 client/coverage.out
 
+# ==========================================
+# Python
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# ==========================================
 # Environment files
+# ==========================================
 .env
 .env.*
+
+# ==========================================
+# IDE / Editor
+# ==========================================
+.vscode/
+.idea/
+
+# ==========================================
+# OS-generated files
+# ==========================================
+.DS_Store
+Thumbs.db
