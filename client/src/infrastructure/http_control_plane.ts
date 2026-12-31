@@ -3,11 +3,11 @@ import { CodeFile } from "../domain/code_file/code_file.js";
 import { Job } from "../domain/job/job.js";
 import { Resource } from "../domain/resource/resource.js";
 import { ControlPlane } from "../ports/control_plane.js";
-import { HttpGetJobs } from "./http_get_jobs.js";
-import { HttpGetJobLogs } from "./http_get_job_logs.js";
-import { HttpGetJobResources } from "./http_get_job_resources.js";
-import { HttpStopJob } from "./http_stop_job.js";
-import { HttpSubmitJob } from "./http_submit_job.js";
+import { GetJobsResponse, HttpGetJobs } from "./http_get_jobs.js";
+import { GetJobLogsResponse, HttpGetJobLogs } from "./http_get_job_logs.js";
+import { GetJobResourcesResponse, HttpGetJobResources } from "./http_get_job_resources.js";
+import { HttpStopJob, StopJobResponse } from "./http_stop_job.js";
+import { HttpSubmitJob, SubmitJobResponse } from "./http_submit_job.js";
 
 export class HttpControlPlane implements ControlPlane {
     private readonly baseUrl: string;
@@ -26,47 +26,30 @@ export class HttpControlPlane implements ControlPlane {
         this.getJobResourcesController = new HttpGetJobResources(baseUrl);
     }
 
-    async submitJob(job: Job, file: CodeFile): Promise<Job> {
+    async submitJob(job: Job, file: CodeFile): Promise<SubmitJobResponse> {
         return await this.submitJobController.submitJob(job, file);
     }
 
     async getJob(jobId: string): Promise<Job> {
-        const jobs = await this.getJobsController.getJobs();
-
-        const job = jobs.find((job) => job.id === jobId);
-
-        if (!job) {
-            throw new Error(`Job ${jobId} not found.`);
-        }
-
-        return job;
+        return null as any; // Placeholder implementation
     }
 
-    async listJobs(): Promise<Job[]> {
+    async listJobs(): Promise<GetJobsResponse> {
         return await this.getJobsController.getJobs();
     }
 
-    async stopJob(jobId: string): Promise<void> {
+    async stopJob(jobId: string): Promise<StopJobResponse> {
         return await this.stopJobController.stopJob(jobId);
     }
 
     
-    async getJobResource(jobId: string): Promise<Resource> {
-        const result = await this.getJobResourcesController.getJobResources(jobId);
-
-        return {
-            cpu: result.CpuUsed,
-            memory: result.MemoryUsed
-        };
+    async getJobResource(jobId: string): Promise<GetJobResourcesResponse> {
+        return await this.getJobResourcesController.getJobResources(jobId);
     }
 
 
-    async getJobLogs(jobId: string): Promise<string[]> {
-        const result = await this.getJobLogsController.getJobLogs(jobId);
-
-        return [
-            result.Stdout,
-            result.Stderr
-        ];
+    async getJobLogs(jobId: string): Promise<GetJobLogsResponse> {
+        return await this.getJobLogsController.getJobLogs(jobId);
     }
 }
+

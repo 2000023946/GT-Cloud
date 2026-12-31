@@ -1,5 +1,5 @@
-
 export interface GetJobResourcesResponse {
+    StatusCode: number;
     CpuUsed: number;
     MemoryUsed: number;
     CpuMax: number;
@@ -19,18 +19,10 @@ export class HttpGetJobResources {
     }
 
     async getJobResources(jobId: string): Promise<GetJobResourcesResponse> {
-        console.log("\n========== HTTP GET JOB RESOURCES ==========");
-
         const url = `${this.baseUrl}/jobs/${jobId}/resources`;
-
-        console.log("[HttpGetJobResources] URL:", url);
-        console.log("[HttpGetJobResources] Method: GET");
 
         const response = await fetch(url);
         const responseBody = await response.text();
-
-        console.log("[HttpGetJobResources] Status:", response.status);
-        console.log("[HttpGetJobResources] Response body:", responseBody);
 
         if (!response.ok) {
             throw new Error(
@@ -42,10 +34,10 @@ export class HttpGetJobResources {
 
         const result = JSON.parse(responseBody) as GetJobResourcesResponse;
 
+        result.StatusCode = response.status;
+
         if (result.IsError) {
-            throw new Error(
-                `Failed to retrieve resources for job ${jobId}: ${result.Message}`
-            );
+            throw new Error(JSON.stringify(result));
         }
 
         return result;

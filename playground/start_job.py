@@ -1,4 +1,3 @@
-
 import json
 import re
 import socket
@@ -71,6 +70,18 @@ def run_start_job(job_directory):
     print(output, flush=True)
 
     if result.returncode != 0:
+        print("\n========== RAW FAILURE OUTPUT ==========", flush=True)
+
+        print("\nSTDOUT:", flush=True)
+        print(result.stdout, flush=True)
+
+        print("\nSTDERR:", flush=True)
+        print(result.stderr, flush=True)
+
+        print("\nEXIT CODE:", result.returncode, flush=True)
+
+        print("\n=======================================", flush=True)
+
         raise RuntimeError(
             f"Start job client exited with code {result.returncode}."
         )

@@ -1,5 +1,5 @@
-
 export interface GetJobLogsResponse {
+    StatusCode: number;
     IsError: boolean;
     Message: string;
     Stdout: string;
@@ -17,32 +17,41 @@ export class HttpGetJobLogs {
     }
 
     async getJobLogs(jobId: string): Promise<GetJobLogsResponse> {
-        console.log("\n========== HTTP GET JOB LOGS ==========");
-
         const url = `${this.baseUrl}/jobs/${jobId}/logs`;
-
-        console.log("[HttpGetJobLogs] URL:", url);
-        console.log("[HttpGetJobLogs] Method: GET");
 
         const response = await fetch(url);
         const responseBody = await response.text();
 
-        console.log("[HttpGetJobLogs] Status:", response.status);
-        console.log("[HttpGetJobLogs] Response body:", responseBody);
-
         if (!response.ok) {
+            let result: Partial<GetJobLogsResponse> = {};
+
+            try {
+                result = JSON.parse(responseBody);
+            } catch {
+                // Response body was not valid JSON.
+            }
+
             throw new Error(
                 `Failed to fetch logs for job ${jobId} (${response.status}): ${
-                    responseBody || response.statusText
+                    JSON.stringify({
+                        StatusCode: response.status,
+                        IsError: true,
+                        Message: result.Message || response.statusText,
+                        ErrorType: result.ErrorType || "UNKNOWN",
+                        Stdout: result.Stdout || "",
+                        Stderr: result.Stderr || ""
+                    })
                 }`
             );
         }
 
         const result = JSON.parse(responseBody) as GetJobLogsResponse;
 
+        result.StatusCode = response.status;
+
         if (result.IsError) {
             throw new Error(
-                `Failed to retrieve logs for job ${jobId}: ${result.Message}`
+                `Failed to retrieve logs for job ${jobId}: ${JSON.stringify(result)}`
             );
         }
 

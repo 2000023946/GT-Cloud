@@ -1,7 +1,6 @@
 import socket
 import subprocess
 import sys
-import json
 import os
 from pathlib import Path
 
@@ -24,9 +23,7 @@ def check_services():
             with socket.create_connection((host, port), timeout=2):
                 print(f"{service} is running on port {port}.")
         except OSError:
-            raise RuntimeError(
-                f"{service} is not running on port {port}."
-            )
+            raise RuntimeError(f"{service} is not running on port {port}.")
 
 
 def run_get_job_resources(job_id):
@@ -40,49 +37,25 @@ def run_get_job_resources(job_id):
         text=True,
     )
 
-    if result.returncode != 0:
-        if result.stdout:
-            print(result.stdout)
-        if result.stderr:
-            print(result.stderr)
-
-        raise RuntimeError(
-            f"Get job resources client exited with code {result.returncode}."
-        )
-
     print("\n========== CLIENT OUTPUT ==========")
+    print(result.stdout, end="")
+    print(result.stderr, end="", file=sys.stderr)
 
-    output = result.stdout
-
-    response_prefix = "[HttpGetJobResources] Response body: "
-    response_line = next(
-        (line for line in output.splitlines()
-         if line.startswith(response_prefix)),
-        None,
-    )
-
-    if response_line:
-        response_body = response_line[len(response_prefix):]
-        resources = json.loads(response_body)
-
-        print(f"\nJob ID: {job_id}")
-        print("\n========== JOB RESOURCES ==========")
-        print(json.dumps(resources, indent=4))
-
-    else:
-        print(output)
+    if result.returncode != 0:
+        raise RuntimeError("Get job resources failed.")
 
     print("\n========== TEST RESULT ==========")
-    print(f"Job ID: {job_id}")
     print("GET JOB RESOURCES INTEGRATION TEST PASSED.")
 
 
 def main():
     if len(sys.argv) != 2:
-        print("Usage: python integration_tests/get_job_resources.py <job-id>")
+        print("Usage: python get_job_resources.py <job-id>")
         sys.exit(1)
 
-    job_id = sys.argv[1]
+    job_id = sys.argv[1].strip()
+    job_id = job_id.replace("\x1b[200~", "").replace("\x1b[201~", "").strip()
+    job_id = job_id.rstrip("~")
 
     try:
         check_services()

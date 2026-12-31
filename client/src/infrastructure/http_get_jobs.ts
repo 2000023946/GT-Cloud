@@ -1,5 +1,7 @@
 import { Job } from "../domain/job/job.js";
-interface GetJobsResponse {
+
+export interface GetJobsResponse {
+    StatusCode: number;
     Jobs: { JobId: string }[];
     IsError: boolean;
     Message: string;
@@ -15,20 +17,11 @@ export class HttpGetJobs {
         this.baseUrl = baseUrl;
     }
 
-    async getJobs(): Promise<Job[]> {
-        console.log("\n========== HTTP GET JOBS ==========");
-
+    async getJobs(): Promise<GetJobsResponse> {
         const url = `${this.baseUrl}/jobs`;
 
-        console.log("[HttpGetJobs] URL:", url);
-        console.log("[HttpGetJobs] Method: GET");
-
         const response = await fetch(url);
-
         const responseBody = await response.text();
-
-        console.log("[HttpGetJobs] Status:", response.status);
-        console.log("[HttpGetJobs] Response body:", responseBody);
 
         if (!response.ok) {
             throw new Error(
@@ -40,16 +33,17 @@ export class HttpGetJobs {
 
         const result = JSON.parse(responseBody) as GetJobsResponse;
 
+        result.StatusCode = response.status;
+
         if (result.IsError) {
-            throw new Error(`Failed to retrieve jobs: ${result.Message}`);
+            throw new Error(JSON.stringify(result));
         }
 
-        return result.Jobs.map((returnedJob) => ({
-            id: returnedJob.JobId,
-            app: {} as Job["app"],
-            status: {} as Job["status"],
-            resources: {} as Job["resources"],
-            network: [],
-        }));
+        return {
+            ...result,
+            Jobs: result.Jobs.map((returnedJob) => ({
+                JobId: returnedJob.JobId,
+            })),
+        };
     }
 }
