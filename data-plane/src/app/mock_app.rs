@@ -35,7 +35,7 @@ use crate::{
         },
     },
 };
-
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MockResponse {
     Success,
 

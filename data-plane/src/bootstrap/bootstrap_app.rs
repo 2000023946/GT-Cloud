@@ -49,6 +49,7 @@ impl BootstrapApp {
             infrastructure.logs_reader(),
             infrastructure.working_directory_manager(),
             infrastructure.resource_reader(),
+            
         );
 
         Self {

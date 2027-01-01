@@ -19,5 +19,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Run All Tests
-        run: python3 run_tests.py
+      - name: Run Unit Tests
+        run: python3 run_unit_tests.py
+
+      - name: Run Integrated Tests
+        run: python3 run_integrated_tests.py

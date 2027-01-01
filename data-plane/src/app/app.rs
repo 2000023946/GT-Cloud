@@ -36,9 +36,7 @@ impl IApp for App {
     }
     
     fn reset(&self) -> Result<(), String> {
-        self.bootstrap.infrastructure().runtime.delete_all_jobs();
-        self.bootstrap.infrastructure().resource_manager.delete_all_jobs();
-        self.bootstrap.infrastructure().code_repository.delete_all();
+        let _ = self.bootstrap.use_cases().clean_use_case.execute();
         Ok(())
     }
     

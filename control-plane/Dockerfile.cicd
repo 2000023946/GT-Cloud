@@ -1,0 +1,25 @@
+FROM golang:1.26
+
+WORKDIR /workspace
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+CMD set -eu; \
+    echo "Building Control Plane..."; \
+    go build ./...; \
+    echo "Running Control Plane tests..."; \
+    go test -race -coverprofile=coverage.out ./...; \
+    COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print substr($3, 1, length($3)-1)}'); \
+    echo ""; \
+    echo "======================================"; \
+    echo "Control Plane Coverage: ${COVERAGE}%"; \
+    echo "Required Coverage:      95%"; \
+    echo "======================================"; \
+    if awk "BEGIN {exit !(${COVERAGE} < 95)}"; then \
+        echo "ERROR: Control Plane coverage is below 95%."; \
+        exit 1; \
+    fi; \
+    echo "Control Plane tests passed. Coverage requirement satisfied."

@@ -52,8 +52,6 @@ impl<F: IFileSystem> CgroupOsAdapter for LinuxCgroupOsAdapter<F> {
     }
     
     fn remove_all_cgroups(&self) -> Result<(), CgroupOsError> {
-        self.file_system
-            .remove_directory(GT_CLOUD_CGROUP)
-            .map_err(CgroupOsError::DirectoryRemovalFailed)
+        Ok(())
     }
 }

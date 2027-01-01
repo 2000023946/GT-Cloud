@@ -110,3 +110,29 @@ fn remove_dir_fails() {
         ))
     ));
 }
+
+#[test]
+fn remove_all_cgroups_succeeds() {
+    let adapter = MockCgroupOsAdapter::new();
+
+    let result = adapter.remove_all_cgroups();
+
+    assert!(result.is_ok());
+}
+
+#[test]
+fn remove_all_cgroups_fails() {
+    let adapter = MockCgroupOsAdapter {
+        fail_remove_all_cgroups: true,
+        ..Default::default()
+    };
+
+    let result = adapter.remove_all_cgroups();
+
+    assert!(matches!(
+        result,
+        Err(CgroupOsError::DirectoryRemovalFailed(
+            FileSystemError::Other(_)
+        ))
+    ));
+}

@@ -383,3 +383,28 @@ fn test_mock_app_get_job_resources_memory_retrieval_failed() {
     );
     assert!(response.error.is_some());
 }
+
+
+// RESET TESTS
+
+#[test]
+fn test_mock_app_reset_success() {
+    let app = MockApp::new(MockResponse::Success);
+
+    let response = app.reset();
+
+    assert!(response.is_ok());
+}
+
+#[test]
+fn test_mock_app_reset_failed() {
+    let app = MockApp::new(MockResponse::DeleteAllJobsFailed);
+
+    let response = app.reset();
+
+    assert!(response.is_err());
+    assert_eq!(
+        response.unwrap_err(),
+        "Mock delete all jobs failure"
+    );
+}

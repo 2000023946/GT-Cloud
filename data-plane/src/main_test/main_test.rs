@@ -312,3 +312,35 @@ async fn start_application_with_accepts_http_requests() {
 
     assert_eq!(status, 404);
 }
+
+#[tokio::test]
+async fn router_registers_reset_route() {
+    let address = "127.0.0.1:0".parse().unwrap();
+
+    let listener = bind_listener(address).await.unwrap();
+    let server_address = listener.local_addr().unwrap();
+
+    let state = create_application_state_with(create_test_app());
+
+    let server = tokio::spawn(async move {
+        axum::serve(listener, create_router(state))
+            .await
+            .unwrap();
+    });
+
+    let status = send_request(
+        server_address,
+        "DELETE",
+        "/reset",
+        "",
+    )
+    .await;
+
+    server.abort();
+
+    assert_eq!(
+        status,
+        204,
+        "Reset route should be registered and return No Content"
+    );
+}

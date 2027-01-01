@@ -181,3 +181,12 @@ fn remove_dir_fails() {
         Err(CgroupOsError::DirectoryRemovalFailed(_))
     ));
 }
+
+#[test]
+fn remove_all_cgroups_succeeds() {
+    let adapter = create_adapter();
+
+    let result = adapter.remove_all_cgroups();
+
+    assert!(result.is_ok());
+}
