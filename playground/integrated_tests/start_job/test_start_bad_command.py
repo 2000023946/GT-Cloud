@@ -1,95 +1,90 @@
-
-import json
-import re
-import subprocess
-import sys
-import tempfile
 import time
-import uuid
-from pathlib import Path
+import unittest
+
+from playground.api.app.app import App
 
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent
-CLIENT_DIR = ROOT / "client"
+class TestBadCommand(unittest.TestCase):
 
+    def setUp(self):
+        self.app = App()
 
-def run_client(*args):
-    result = subprocess.run(
-        ["npm", "start", "--", *args],
-        cwd=CLIENT_DIR,
-        capture_output=True,
-        text=True,
-    )
+    def test_bad_command_reports_stderr(self):
 
-    output = result.stdout + result.stderr
-    return result, output
+        workload_name = "bad_command"
 
-
-def extract_response_body(output, marker):
-    match = re.search(re.escape(marker) + r"\s*(\{.*\})", output)
-
-    if match:
-        return json.loads(match.group(1))
-
-    return None
-
-
-def find_job_id(name):
-    _, output = run_client("list")
-    body = extract_response_body(output, "[HttpGetJobs] Response body:")
-
-    for job in (body or {}).get("Jobs", []):
-        if job["Name"] == name:
-            return job["JobId"]
-
-    return None
-
-
-def main():
-    name = f"bad-command-{uuid.uuid4().hex[:8]}"
-
-    with tempfile.TemporaryDirectory() as directory:
-        code_file = Path(directory) / "hello.py"
-        code_file.write_text("print('hello')\n")
-
-        manifest = Path(directory) / "job.json"
-        manifest.write_text(json.dumps({
-            "id": name,
+        job_spec = {
+            "id": workload_name,
             "app": {
-                "id": name,
-                "codePath": str(code_file),
+                "id": workload_name,
+                "codePath": "main.py",
                 "command": "nonexistent_binary_xyz",
             },
-            "resources": {"cpu": 1, "memory": 128},
-        }))
+            "resources": {
+                "cpu": 1,
+                "memory": 128,
+            },
+        }
 
-        result, output = run_client("submit", str(manifest))
+        workload_created = self.app.create_workload(
+            workload_name,
+            job_spec,
+            "print('This should not execute.')\n",
+        )
 
-    # Exec fails inside the child after clone, so the request itself succeeds.
-    if result.returncode != 0:
-        print(f"FAILED: Expected the submission to be accepted.\n{output}")
-        sys.exit(1)
+        self.assertTrue(
+            workload_created,
+            "Failed to create bad-command workload.",
+        )
 
-    job_id = find_job_id(name)
+        workload_path = f"/app/workloads/{workload_name}/job.json"
 
-    if job_id is None:
-        print(f"FAILED: Could not find job {name} in the job list.")
-        sys.exit(1)
+        submit_response = self.app.submit_job(workload_path)
 
-    try:
+        self.assertFalse(
+            submit_response.is_error,
+            f"Failed to submit job: {submit_response.message}",
+        )
+
         time.sleep(1)
-        _, output = run_client("logs", job_id)
-        logs = extract_response_body(output, "[HttpGetJobLogs] Response body:")
 
-        if logs is None or "nonexistent_binary_xyz" not in logs.get("Stderr", ""):
-            print(f"FAILED: Expected the exec error in stderr, got {logs}.")
-            sys.exit(1)
+        list_response = self.app.list_jobs()
 
-    finally:
-        run_client("stop", job_id)
+        self.assertFalse(
+            list_response.is_error,
+            f"Failed to retrieve jobs: {list_response.message}",
+        )
 
-    print("PASSED: Bad command was accepted and its exec error is reported in stderr.")
+        self.assertEqual(
+            len(list_response.jobs),
+            1,
+            f"Expected exactly one job, found {len(list_response.jobs)}.",
+        )
+
+        job_id = next(iter(list_response.jobs))
+
+        try:
+            logs_response = self.app.get_job_logs(job_id)
+
+            self.assertFalse(
+                logs_response.is_error,
+                f"Failed to retrieve logs: {logs_response.message}",
+            )
+
+            self.assertIn(
+                "nonexistent_binary_xyz",
+                logs_response.stderr,
+                "Expected stderr to contain the nonexistent command.",
+            )
+
+        finally:
+            stop_response = self.app.stop_job(job_id)
+
+            self.assertFalse(
+                stop_response.is_error,
+                f"Failed to stop job {job_id}: {stop_response.message}",
+            )
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

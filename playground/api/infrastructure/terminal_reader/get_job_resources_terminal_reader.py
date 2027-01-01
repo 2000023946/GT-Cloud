@@ -1,11 +1,13 @@
-
-
 from playground.api.application.resources.get_job_resources_response import GetJobResourcesResponse
 from playground.api.ports.terminal_reader.resource_terminal_reader_port import ResourceTerminalReaderPort
+from playground.api.ports.executor.executor import ExecutorResponse
+
 
 class GetJobResourcesTerminalReader(ResourceTerminalReaderPort):
 
-    def read(self, result: str) -> GetJobResourcesResponse:
+    def read(self, result: ExecutorResponse) -> GetJobResourcesResponse:
+        output = result.stdout + "\n" + result.stderr
+
         values = {
             "status_code": 0,
             "is_error": True,
@@ -17,10 +19,10 @@ class GetJobResourcesTerminalReader(ResourceTerminalReaderPort):
             "memory_max": 0.0,
         }
 
-        if "JOB RESOURCES SUCCESS" in result:
+        if "JOB RESOURCES SUCCESS" in output:
             values["is_error"] = False
 
-        for line in result.splitlines():
+        for line in output.splitlines():
             line = line.strip()
 
             if line.startswith("HTTP Status:"):
@@ -59,7 +61,7 @@ class GetJobResourcesTerminalReader(ResourceTerminalReaderPort):
                 error = line.split(":", 1)[1].strip()
                 values["is_error"] = error.upper() == "YES"
 
-        if "GET JOB RESOURCES FAILED" in result:
+        if "GET JOB RESOURCES FAILED" in output:
             values["is_error"] = True
 
         return GetJobResourcesResponse(**values)

@@ -15,6 +15,7 @@ type MockApp struct {
 	GetJobsMock         mock_method.MockMethod[struct{}, get_jobs.GetJobsResponse]
 	GetJobLogsMock      mock_method.MockMethod[get_job_logs.GetJobLogsRequest, get_job_logs.GetJobLogsResponse]
 	GetJobResourcesMock mock_method.MockMethod[get_job_resources.GetJobResourcesRequest, get_job_resources.GetJobResourcesResponse]
+	CleanMock           mock_method.MockMethod[struct{}, struct{}]
 }
 
 func (m *MockApp) StartJob(request start_job.StartJobRequest) (start_job.StartJobResponse, error) {
@@ -39,4 +40,8 @@ func (m *MockApp) GetJobLogs(request get_job_logs.GetJobLogsRequest) get_job_log
 func (m *MockApp) GetJobResources(request get_job_resources.GetJobResourcesRequest) get_job_resources.GetJobResourcesResponse {
 	res, _ := m.GetJobResourcesMock.Execute(request)
 	return res
+}
+func (m *MockApp) Reset() error {
+	_, err := m.CleanMock.Execute(struct{}{})
+	return err
 }

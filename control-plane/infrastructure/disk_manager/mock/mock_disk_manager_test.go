@@ -86,6 +86,99 @@ func TestMockDiskManager_ReadAllCallback(t *testing.T) {
 	if !bytes.Equal(result, expected) {
 		t.Fatalf("expected %q, got %q", expected, result)
 	}
+
+	if !mock.ReadMethod.Called {
+		t.Fatal("expected ReadMethod to be called")
+	}
+}
+
+func TestMockDiskManager_ReadFile(t *testing.T) {
+	mock := &MockDiskManager{}
+
+	result, err := mock.ReadFile("test.txt")
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if result != nil {
+		t.Fatalf("expected nil result, got %q", result)
+	}
+
+	if !mock.ReadFileMethod.Called {
+		t.Fatal("expected ReadFileMethod to be called")
+	}
+
+	if mock.ReadFileMethod.CallCount != 1 {
+		t.Fatalf("expected 1 call, got %d", mock.ReadFileMethod.CallCount)
+	}
+
+	if mock.ReadFileMethod.Inputs[0] != "test.txt" {
+		t.Fatalf("expected filename test.txt, got %s", mock.ReadFileMethod.Inputs[0])
+	}
+}
+
+func TestMockDiskManager_ReadFileReturnValue(t *testing.T) {
+	expected := []byte("mocked file data")
+	mock := &MockDiskManager{}
+	mock.ReadFileMethod.ReturnValue = expected
+
+	result, err := mock.ReadFile("test.txt")
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if !bytes.Equal(result, expected) {
+		t.Fatalf("expected %q, got %q", expected, result)
+	}
+}
+
+func TestMockDiskManager_ReadFileError(t *testing.T) {
+	expectedErr := errors.New("read file failed")
+	mock := &MockDiskManager{}
+	mock.ReadFileMethod.Err = expectedErr
+
+	result, err := mock.ReadFile("test.txt")
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected error %v, got %v", expectedErr, err)
+	}
+
+	if result != nil {
+		t.Fatalf("expected nil result, got %q", result)
+	}
+
+	if !mock.ReadFileMethod.Called {
+		t.Fatal("expected ReadFileMethod to be called")
+	}
+}
+
+func TestMockDiskManager_ReadFileCallback(t *testing.T) {
+	expected := []byte("callback file data")
+	mock := &MockDiskManager{}
+
+	mock.ReadFileMethod.Callback = func(name string) ([]byte, error) {
+		if name != "test.txt" {
+			t.Errorf("expected filename test.txt, got %s", name)
+		}
+
+		return expected, nil
+	}
+
+	result, err := mock.ReadFile("test.txt")
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if !bytes.Equal(result, expected) {
+		t.Fatalf("expected %q, got %q", expected, result)
+	}
+
+	if !mock.ReadFileMethod.Called {
+		t.Fatal("expected ReadFileMethod to be called")
+	}
 }
 
 func TestMockDiskManager_WriteFile(t *testing.T) {

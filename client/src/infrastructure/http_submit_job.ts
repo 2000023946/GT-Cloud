@@ -22,13 +22,11 @@ export class HttpSubmitJob {
 
         const formData = new FormData();
 
-        // Add metadata as individual multipart fields.
         formData.append("name", job.app.id);
         formData.append("start_command", job.app.command);
         formData.append("cpu_resource", String(job.resources.cpu));
         formData.append("memory_resource", String(job.resources.memory));
 
-        // Upload the code file.
         formData.append(
             "code_file",
             new Blob([Uint8Array.from(file.content).buffer]),
@@ -42,17 +40,24 @@ export class HttpSubmitJob {
 
         const responseBody = await response.text();
 
-        if (!response.ok) {
-            throw new Error(
-                `Failed to submit job (${response.status}): ${
-                    responseBody || response.statusText
-                }`
-            );
+        let result: Partial<SubmitJobResponse>;
+
+        try {
+            result = JSON.parse(responseBody);
+        } catch {
+            return {
+                StatusCode: response.status,
+                IsError: true,
+                Message: responseBody || response.statusText,
+                ErrorType: "UNKNOWN",
+            };
         }
 
-        const result = JSON.parse(responseBody) as SubmitJobResponse;
-        result.StatusCode = response.status;
-
-        return result;
+        return {
+            StatusCode: response.status,
+            IsError: !response.ok || result.IsError === true,
+            Message: result.Message || response.statusText,
+            ErrorType: result.ErrorType || (response.ok ? "NONE" : "UNKNOWN"),
+        };
     }
 }

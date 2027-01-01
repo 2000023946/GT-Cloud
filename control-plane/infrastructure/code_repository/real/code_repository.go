@@ -2,16 +2,17 @@ package code_repository
 
 import (
 	"fmt"
-	"github.com/google/uuid"
-	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/google/uuid"
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/ports/application"
 )
 
 type CodeRepository struct {
 	diskManager application.IDiskManager
-	root string
+	root        string
 }
 
 // New uses a prevalidated storage root supplied by Bootstrap.
@@ -85,4 +86,39 @@ func (s *CodeRepository) Delete(path string) error {
 		return fmt.Errorf("code path must be a regular file")
 	}
 	return storage.Remove(relative)
+}
+
+// DeleteAllCodeFiles removes all stored job code files and their directories.
+func (s *CodeRepository) DeleteAllCodeFiles() error {
+	root := s.root
+	if root == "" {
+		root = "job"
+	}
+
+	absoluteRoot, err := filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+
+	entries, err := os.ReadDir(absoluteRoot)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+
+	storage, err := os.OpenRoot(absoluteRoot)
+	if err != nil {
+		return err
+	}
+	defer storage.Close()
+
+	for _, entry := range entries {
+		if err := storage.RemoveAll(entry.Name()); err != nil {
+			return fmt.Errorf("failed to delete %q: %w", entry.Name(), err)
+		}
+	}
+
+	return nil
 }

@@ -1,11 +1,11 @@
-
-
-
+from abc import ABC, abstractmethod
 
 from playground.api.application.resources.get_job_resources_response import GetJobResourcesResponse
+from playground.api.ports.executor.executor import ExecutorResponse
 
 
-class ResourceTerminalReaderPort:
-    def read(self, result: str) -> GetJobResourcesResponse:
-        # Implement the logic to read the resource terminal output and return a GetJobResourcesResponse object
+class ResourceTerminalReaderPort(ABC):
+
+    @abstractmethod
+    def read(self, result: ExecutorResponse) -> GetJobResourcesResponse:
         pass

@@ -6,8 +6,9 @@ import (
 )
 
 type MockCodeRepository struct {
-	SaveMethod   mock_method.MockMethod[application.IFile, string]
-	DeleteMethod mock_method.MockMethod[string, struct{}]
+	SaveMethod               mock_method.MockMethod[application.IFile, string]
+	DeleteMethod             mock_method.MockMethod[string, struct{}]
+	DeleteAllCodeFilesMethod mock_method.MockMethod[struct{}, struct{}]
 }
 
 func (m *MockCodeRepository) Save(codeFile application.IFile) (string, error) {
@@ -16,5 +17,10 @@ func (m *MockCodeRepository) Save(codeFile application.IFile) (string, error) {
 
 func (m *MockCodeRepository) Delete(path string) error {
 	_, err := m.DeleteMethod.Execute(path)
+	return err
+}
+
+func (m *MockCodeRepository) DeleteAllCodeFiles() error {
+	_, err := m.DeleteAllCodeFilesMethod.Execute(struct{}{})
 	return err
 }

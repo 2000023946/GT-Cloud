@@ -10,6 +10,7 @@ import { GetJobResourcesResponse } from "../infrastructure/http_get_job_resource
 import { GetJobLogsResponse } from "../infrastructure/http_get_job_logs.js";
 import { StopJobResponse } from "../infrastructure/http_stop_job.js";
 import { GetJobsResponse } from "../infrastructure/http_get_jobs.js";
+import { ControlPlane } from "../ports/control_plane.js";
 
 export class API {
     constructor(
@@ -19,6 +20,7 @@ export class API {
         private readonly stopJobService: StopJobService,
         private readonly getJobResourceService: GetJobResourceService,
         private readonly getJobLogsService: GetJobLogsService,
+        private readonly controlPlane: ControlPlane
     ) {}
 
     async submitJob(job: Job): Promise<SubmitJobResponse> {
@@ -43,6 +45,10 @@ export class API {
 
     async getJobLogs(jobId: string): Promise<GetJobLogsResponse> {
         return this.getJobLogsService.getLogs(jobId);
+    }
+
+    async reset(): Promise<void> {
+        await this.controlPlane.reset();
     }
 
 }

@@ -14,8 +14,18 @@ class SubmitJobApi(SubmitJobPort):
         if not self.executor_port.is_running():
             return SubmitJobResponse.executor_not_running()
         
-        command = request.generate_command()
-        result = self.executor_port.execute(command)
-        response = self.terminal_reader_port.read(result)
+     
         
+        command = request.generate_command()
+
+        result = self.executor_port.execute(command)
+        print("\n========== RAW EXECUTOR RESULT ==========")
+        print("Return Code:", result.return_code)
+        print("Success:", result.is_success)
+        print("STDOUT:")
+        print(result.stdout)
+        print("STDERR:")
+        print(result.stderr)
+
+        response = self.terminal_reader_port.read(result)
         return response

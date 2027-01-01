@@ -1,12 +1,13 @@
-
-
 from playground.api.application.stop.stop_job_response import StopJobResponse
 from playground.api.ports.terminal_reader.stop_job_terminal_port import StopJobTerminalReaderPort
+from playground.api.ports.executor.executor import ExecutorResponse
 
 
 class StopJobTerminalReader(StopJobTerminalReaderPort):
 
-    def read(self, result: str) -> StopJobResponse:
+    def read(self, result: ExecutorResponse) -> StopJobResponse:
+        output = result.stdout + "\n" + result.stderr
+
         values = {
             "status_code": 0,
             "is_success": False,
@@ -15,11 +16,11 @@ class StopJobTerminalReader(StopJobTerminalReaderPort):
             "error_type": "",
         }
 
-        if "STOP JOB SUCCESS" in result:
+        if "STOP JOB SUCCESS" in output:
             values["is_success"] = True
             values["is_error"] = False
 
-        for line in result.splitlines():
+        for line in output.splitlines():
             line = line.strip()
 
             if line.startswith("HTTP Status:"):
@@ -29,7 +30,7 @@ class StopJobTerminalReader(StopJobTerminalReaderPort):
                     values["status_code"] = int(status_code)
 
             elif line.startswith("Status:"):
-                status = line.split(":", 1)[1].strip()
+                status = line.split(":", 1)[1].strip().upper()
 
                 if status == "STOPPED":
                     values["is_success"] = True
@@ -40,8 +41,20 @@ class StopJobTerminalReader(StopJobTerminalReaderPort):
 
             elif line.startswith("Error:"):
                 error = line.split(":", 1)[1].strip()
-                values["is_error"] = error.upper() == "YES"
-                values["is_success"] = not values["is_error"]
+                normalized_error = error.upper()
+
+                if normalized_error in ("YES", "TRUE"):
+                    values["is_error"] = True
+                    values["is_success"] = False
+
+                elif normalized_error in ("NO", "FALSE"):
+                    values["is_error"] = False
+                    values["is_success"] = True
+
+                elif error:
+                    values["message"] = error
+                    values["is_error"] = True
+                    values["is_success"] = False
 
             elif line.startswith("Message:"):
                 values["message"] = line.split(":", 1)[1].strip()

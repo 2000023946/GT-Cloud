@@ -10,4 +10,5 @@ type IJobController interface {
 	GetJobs(w http.ResponseWriter, r *http.Request)
 	GetJobLogs(w http.ResponseWriter, r *http.Request)
 	GetJobResources(w http.ResponseWriter, r *http.Request)
+	Clean(w http.ResponseWriter, r *http.Request)
 }

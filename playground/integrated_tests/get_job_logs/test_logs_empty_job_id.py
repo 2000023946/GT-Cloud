@@ -1,28 +1,27 @@
-import os
-import requests
+import unittest
 
-CONTROL_PLANE_URL = os.getenv("GTCLOUD_API_URL", "http://localhost:8080")
+from playground.api.app.app import App
 
 
-def test_get_logs_empty_job_id():
-    print("\n========== INTEGRATION TEST: GET LOGS WITH EMPTY JOB ID ==========")
+class TestGetLogsEmptyJobId(unittest.TestCase):
 
-    response = requests.get(f"{CONTROL_PLANE_URL}/jobs//logs")
+    def setUp(self):
+        self.app = App()
 
-    if response.status_code != 400:
-        print(
-            f"FAILED: Expected HTTP 400, "
-            f"but received HTTP {response.status_code}."
+    def test_get_logs_empty_job_id(self):
+        response = self.app.get_job_logs("")
+
+        self.assertTrue(
+            response.is_error,
+            "Expected a client-side error when retrieving logs with an empty job ID.",
         )
-        print(f"Response: {response.text}")
-        return False
 
-    print("PASSED: Getting logs with an empty ID returned HTTP 400.")
-    return True
+        self.assertEqual(
+            response.status_code,
+            0,
+            "Expected status 0 because no HTTP request should be sent.",
+        )
 
 
 if __name__ == "__main__":
-    success = test_get_logs_empty_job_id()
-
-    if not success:
-        exit(1)
+    unittest.main()

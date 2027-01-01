@@ -1,11 +1,13 @@
-
 from playground.api.application.list_job.list_job_response import ListJobsResponse
 from playground.api.ports.terminal_reader.list_job_terminal_reader_port import ListJobTerminalReaderPort
+from playground.api.ports.executor.executor import ExecutorResponse
 
 
 class ListJobsTerminalReader(ListJobTerminalReaderPort):
 
-    def read(self, result: str) -> ListJobsResponse:
+    def read(self, result: ExecutorResponse) -> ListJobsResponse:
+        output = result.stdout + "\n" + result.stderr
+
         values = {
             "status_code": 0,
             "jobs": [],
@@ -14,10 +16,10 @@ class ListJobsTerminalReader(ListJobTerminalReaderPort):
             "error_type": "",
         }
 
-        if "LIST JOBS FAILED" in result:
+        if "LIST JOBS FAILED" in output:
             values["is_error"] = True
 
-        for line in result.splitlines():
+        for line in output.splitlines():
             line = line.strip()
 
             if line.startswith("HTTP Status:"):
@@ -35,7 +37,7 @@ class ListJobsTerminalReader(ListJobTerminalReaderPort):
         if values["is_error"]:
             return ListJobsResponse(**values)
 
-        for line in result.splitlines():
+        for line in output.splitlines():
             if "│" not in line:
                 continue
 

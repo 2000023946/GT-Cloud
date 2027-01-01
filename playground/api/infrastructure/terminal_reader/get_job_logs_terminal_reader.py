@@ -1,33 +1,37 @@
-
-
 from playground.api.application.logs.get_job_logs_response import GetJobLogsResponse
 from playground.api.ports.terminal_reader.logs_terminal_reader_port import LogsTerminalReaderPort
+from playground.api.ports.executor.executor import ExecutorResponse
 
 
 class GetJobLogsTerminalReader(LogsTerminalReaderPort):
 
-    def read(self, result: str) -> GetJobLogsResponse:
+    def read(self, result: ExecutorResponse) -> GetJobLogsResponse:
+        output = result.stdout + "\n" + result.stderr
+        lines = output.splitlines()
+
+        print(f"Reading job logs from terminal output: {output}")
+        print(f"Executor success: {result.is_success}")
+        print(f"Executor return code: {result.return_code}")
+
         values = {
-            "status_code": 200,
-            "is_error": False,
+            "status_code": 0,
+            "is_error": not result.is_success,
             "message": "",
             "error_type": "",
             "stdout": "",
             "stderr": "",
         }
 
-        lines = result.splitlines()
-
-        if "GET JOB LOGS FAILED" in result:
-            values["is_error"] = True
-
         for line in lines:
             line = line.strip()
 
             if line.startswith("HTTP Status:"):
-                values["status_code"] = int(
-                    line.split(":", 1)[1].strip()
-                )
+                try:
+                    values["status_code"] = int(
+                        line.split(":", 1)[1].strip()
+                    )
+                except ValueError:
+                    values["status_code"] = 0
 
             elif line.startswith("Error Type:"):
                 values["error_type"] = line.split(":", 1)[1].strip()
@@ -35,7 +39,30 @@ class GetJobLogsTerminalReader(LogsTerminalReaderPort):
             elif line.startswith("Message:"):
                 values["message"] = line.split(":", 1)[1].strip()
 
+            elif line == "Error: YES":
+                values["is_error"] = True
+
+            elif line == "Status: FAILED":
+                values["is_error"] = True
+
+        # An HTTP error is still a received HTTP response.
+        if values["status_code"] >= 400:
+            values["is_error"] = True
+
+        if "GET JOB LOGS FAILED" in output:
+            values["is_error"] = True
+
+        # A nonzero CLI exit code must never be interpreted as success.
+        if not result.is_success:
+            values["is_error"] = True
+
         if values["is_error"]:
+            if not values["message"]:
+                values["message"] = (
+                    result.stderr.strip()
+                    or "Failed to retrieve job logs."
+                )
+
             return GetJobLogsResponse(**values)
 
         collecting_stdout = False

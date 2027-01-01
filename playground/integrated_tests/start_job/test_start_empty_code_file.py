@@ -1,74 +1,61 @@
+import unittest
 
-import json
-import re
-import subprocess
-import sys
-import tempfile
-from pathlib import Path
+from playground.api.app.app import App
 
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent
-CLIENT_DIR = ROOT / "client"
+class TestEmptyCodeFile(unittest.TestCase):
 
+    def setUp(self):
+        self.app = App()
 
-def run_submit_job(job):
-    with tempfile.TemporaryDirectory() as directory:
-        manifest = Path(directory) / "job.json"
-        manifest.write_text(json.dumps(job))
+    def test_submit_empty_code_file(self):
 
-        result = subprocess.run(
-            ["npm", "start", "--", "submit", str(manifest)],
-            cwd=CLIENT_DIR,
-            capture_output=True,
-            text=True,
-        )
+        workload_name = "empty_code_file"
 
-    output = result.stdout + result.stderr
-    return result, output
-
-
-def extract_status_code(output):
-    match = re.search(r"Failed to submit job \((\d+)\):", output)
-
-    if match:
-        return int(match.group(1))
-
-    return None
-
-
-def main():
-    with tempfile.TemporaryDirectory() as directory:
-        code_file = Path(directory) / "empty.py"
-        code_file.write_text("")
-
-        job = {
-            "id": "empty-code-file",
+        job_spec = {
+            "id": workload_name,
             "app": {
-                "id": "empty-code-file",
-                "codePath": str(code_file),
-                "command": "python3 empty.py",
+                "id": workload_name,
+                "codePath": "main.py",
+                "command": "python3 main.py",
             },
-            "resources": {"cpu": 1, "memory": 128},
+            "resources": {
+                "cpu": 1,
+                "memory": 128,
+            },
         }
 
-        result, output = run_submit_job(job)
+        workload_created = self.app.create_workload(
+            workload_name,
+            job_spec,
+            "",
+        )
 
-    status_code = extract_status_code(output)
+        self.assertTrue(
+            workload_created,
+            "Failed to create empty-code workload.",
+        )
 
-    if result.returncode == 0:
-        print("FAILED: Expected submitting an empty code file to fail.")
-        sys.exit(1)
+        workload_path = f"/app/workloads/{workload_name}/job.json"
 
-    if status_code != 400:
-        print(f"FAILED: Expected HTTP 400, but received HTTP {status_code}.")
-        sys.exit(1)
+        response = self.app.submit_job(workload_path)
 
-    if "Code File cannot be empty" not in output:
-        print("FAILED: Expected the empty code file error message.")
-        sys.exit(1)
+        self.assertTrue(
+            response.is_error,
+            "Expected submission of an empty code file to fail.",
+        )
 
-    print(f"PASSED: Empty code file returned HTTP {status_code}.")
+        self.assertEqual(
+            response.status_code,
+            400,
+            "Expected HTTP 400 for an empty code file.",
+        )
+
+        self.assertIn(
+            "Code File cannot be empty",
+            response.message,
+        )
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

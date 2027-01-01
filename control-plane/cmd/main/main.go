@@ -54,6 +54,9 @@ func registerRoutes(mux *http.ServeMux, jobController controllers.IJobController
 	mux.HandleFunc("GET /jobs/{id}/resources", jobController.GetJobResources)
 	log.Println("[HTTP] Registered GET /jobs/{id}/resources")
 
+	mux.HandleFunc("DELETE /jobs/clean", jobController.Clean)
+	log.Println("[HTTP] Registered DELETE /jobs/clean")
+
 	log.Println("[HTTP] All routes registered successfully")
 }
 
@@ -111,10 +114,24 @@ func run() error {
 	registerRoutes(mux, jobController)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/jobs//logs" {
-			http.Error(w, "missing job id", http.StatusBadRequest)
-			return
+		log.Println("\n========== INCOMING HTTP REQUEST ==========")
+		log.Println("[HTTP] Method:", r.Method)
+		log.Println("[HTTP] URL:", r.URL.String())
+		log.Println("[HTTP] Path:", r.URL.Path)
+		log.Println("[HTTP] RawPath:", r.URL.RawPath)
+		log.Println("[HTTP] RequestURI:", r.RequestURI)
+		log.Println("[HTTP] Host:", r.Host)
+		log.Println("[HTTP] Remote Address:", r.RemoteAddr)
+		log.Println("[HTTP] Content-Type:", r.Header.Get("Content-Type"))
+
+		log.Println("[HTTP] Headers:")
+		for key, values := range r.Header {
+			for _, value := range values {
+				log.Printf("  %s: %s\n", key, value)
+			}
 		}
+
+		log.Println("========== END INCOMING HTTP REQUEST ==========")
 
 		mux.ServeHTTP(w, r)
 	})

@@ -98,3 +98,45 @@ type errorReader struct {
 func (r *errorReader) Read(p []byte) (int, error) {
 	return 0, r.err
 }
+
+func TestDiskManager_ReadFile(t *testing.T) {
+	diskManager := &DiskManager{}
+
+	t.Run("successful read", func(t *testing.T) {
+		tempDir := t.TempDir()
+		filePath := filepath.Join(tempDir, "test.txt")
+		content := []byte("hello GT-Cloud")
+
+		if err := os.WriteFile(filePath, content, 0644); err != nil {
+			t.Fatalf("failed to create test file: %v", err)
+		}
+
+		data, err := diskManager.ReadFile(filePath)
+
+		if err != nil {
+			t.Fatalf("expected no error, got: %v", err)
+		}
+
+		if string(data) != string(content) {
+			t.Errorf("expected %q, got %q", content, data)
+		}
+	})
+
+	t.Run("file does not exist", func(t *testing.T) {
+		filePath := filepath.Join(t.TempDir(), "nonexistent.txt")
+
+		data, err := diskManager.ReadFile(filePath)
+
+		if err == nil {
+			t.Fatal("expected an error, got nil")
+		}
+
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("expected os.ErrNotExist, got %v", err)
+		}
+
+		if data != nil {
+			t.Errorf("expected nil data, got %v", data)
+		}
+	})
+}

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/clean"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/get_job_logs"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/get_job_resources"
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/applications/get_jobs"
@@ -15,6 +16,7 @@ type IApp interface {
 	GetJobs() get_jobs.GetJobsResponse
 	GetJobLogs(request get_job_logs.GetJobLogsRequest) get_job_logs.GetJobLogsResponse
 	GetJobResources(request get_job_resources.GetJobResourcesRequest) get_job_resources.GetJobResourcesResponse
+	Reset() error
 }
 
 type app struct {
@@ -23,6 +25,7 @@ type app struct {
 	getJobs         *get_jobs.GetJobsUseCase
 	getJobLogs      *get_job_logs.GetJobLogsUseCase
 	getJobResources *get_job_resources.GetJobResourcesUseCase
+	reset           *clean.CleanUseCase
 }
 
 func New(b bootstrap.Bootstrap) IApp {
@@ -36,6 +39,11 @@ func New(b bootstrap.Bootstrap) IApp {
 		getJobs:         get_jobs.NewGetJobsUseCase(serviceRepo, dataPlane),
 		getJobLogs:      get_job_logs.NewGetJobLogsUseCase(dataPlane),
 		getJobResources: get_job_resources.NewGetJobResourcesUseCase(serviceRepo, dataPlane),
+		reset: &clean.CleanUseCase{
+			DataPlane:    dataPlane,
+			CodeStore:    codeRepo,
+			ServiceStore: serviceRepo,
+		},
 	}
 }
 
@@ -57,4 +65,8 @@ func (a *app) GetJobLogs(request get_job_logs.GetJobLogsRequest) get_job_logs.Ge
 
 func (a *app) GetJobResources(request get_job_resources.GetJobResourcesRequest) get_job_resources.GetJobResourcesResponse {
 	return a.getJobResources.Create(request)
+}
+
+func (a *app) Reset() error {
+	return a.reset.Execute()
 }

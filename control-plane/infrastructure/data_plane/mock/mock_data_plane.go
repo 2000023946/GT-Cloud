@@ -13,6 +13,7 @@ type MockDataPlane struct {
 	GetJobResourcesMethod mock_method.MockMethod[string, resource.Resource]
 	DeleteJobMethod       mock_method.MockMethod[string, struct{}]
 	GetAllJobsMethod      mock_method.MockMethod[struct{}, []service.Service]
+	DeleteAllJobsMethod   mock_method.MockMethod[struct{}, struct{}]
 }
 
 func (m *MockDataPlane) StartJob(s service.Service) error {
@@ -35,4 +36,8 @@ func (m *MockDataPlane) DeleteJob(jobId string) error {
 
 func (m *MockDataPlane) GetAllJobs() ([]service.Service, error) {
 	return m.GetAllJobsMethod.Execute(struct{}{})
+}
+func (m *MockDataPlane) DeleteAllJobs() error {
+	_, err := m.DeleteAllJobsMethod.Execute(struct{}{})
+	return err
 }

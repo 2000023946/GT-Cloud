@@ -80,6 +80,12 @@ func TestRegisterRoutes(t *testing.T) {
 			path:   "/jobs/123/resources",
 			called: &mockController.GetJobResourcesMock.Called,
 		},
+		{
+			name:   "clean system",
+			method: http.MethodDelete,
+			path:   "/jobs/clean",
+			called: &mockController.CleanMock.Called,
+		},
 	}
 
 	for _, tc := range tests {
@@ -89,6 +95,7 @@ func TestRegisterRoutes(t *testing.T) {
 			mockController.GetJobsMock.Called = false
 			mockController.GetJobLogsMock.Called = false
 			mockController.GetJobResourcesMock.Called = false
+			mockController.CleanMock.Called = false
 
 			req := httptest.NewRequest(tc.method, tc.path, nil)
 			rec := httptest.NewRecorder()

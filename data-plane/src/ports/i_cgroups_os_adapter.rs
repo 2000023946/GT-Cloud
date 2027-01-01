@@ -23,4 +23,5 @@ pub trait CgroupOsAdapter {
     ) -> Result<(), CgroupOsError>;
 
     fn remove_dir(&self, path: &str) -> Result<(), CgroupOsError>;
+    fn remove_all_cgroups(&self) -> Result<(), CgroupOsError>;
 }

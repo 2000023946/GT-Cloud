@@ -8,4 +8,5 @@ type IServiceRepository interface {
 	GetAll() ([]service.Service, error)
 	Delete(id string) error
 	UpdateWithDataPlane(jobs []service.Service) ([]service.Service, error)
+	DeleteAll() error
 }

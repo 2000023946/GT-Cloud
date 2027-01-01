@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+
 
 import fs from "node:fs";
 import process from "node:process";
@@ -19,16 +19,39 @@ async function main() {
     const api = start();
 
     switch (command) {
+        case "clean": {
+            try {
+                await api.reset();  
+                console.log("\n========== CLEAN SUCCESS ==========\n");
+                console.log("Status: SUCCESS");
+                console.log("Message: Clean operation completed successfully.");
+                console.log("\n==================================\n");
+            } catch (error) {
+                const errorMessage = error instanceof Error
+                    ? error.message
+                    : String(error);
+
+                console.error("\n========== CLEAN FAILED ==========\n");
+                console.error("Status: FAILED");
+                console.error("Message: Clean operation failed.");
+                console.error("\n==================================\n");
+            }
+
+        }
         case "list": {
             try {
                 const result = await api.listJobs();
 
-                console.log("\n========== JOBS ==========\n");
+                console.log("\n========== LIST JOBS SUCCESS ==========\n");
                 console.log(`HTTP Status: ${result.StatusCode}`);
+                console.log("Status: SUCCESS");
+                console.log("Error: NO");
+                console.log("Error Type: NONE");
 
                 if (result.Jobs.length === 0) {
-                    console.log("No jobs found.");
+                    console.log("Message: No jobs found.");
                 } else {
+                    console.log("Message: Jobs retrieved successfully.");
                     console.table(
                         result.Jobs.map((job) => ({
                             id: job.JobId,
@@ -36,22 +59,29 @@ async function main() {
                     );
                 }
 
-                console.log("\n==========================\n");
+                console.log("\n=======================================\n");
 
             } catch (error) {
-                console.error("\n========== LIST JOBS FAILED ==========\n");
-
                 const errorMessage = error instanceof Error
                     ? error.message
                     : String(error);
 
+                console.error("\n========== LIST JOBS FAILED ==========\n");
+
                 try {
                     const response = JSON.parse(errorMessage);
 
-                    console.error(`HTTP Status: ${response.StatusCode ?? "UNKNOWN"}`);
+                    console.error(`HTTP Status: ${response.StatusCode ?? 0}`);
+                    console.error("Status: FAILED");
+                    console.error("Error: YES");
                     console.error(`Error Type: ${response.ErrorType || "UNKNOWN"}`);
                     console.error(`Message: ${response.Message || errorMessage}`);
+
                 } catch {
+                    console.error("HTTP Status: 0");
+                    console.error("Status: FAILED");
+                    console.error("Error: YES");
+                    console.error("Error Type: UNKNOWN");
                     console.error(`Message: ${errorMessage}`);
                 }
 
@@ -65,23 +95,11 @@ async function main() {
         case "get": {
             const jobId = args[1];
 
-            if (!jobId) {
-                console.error("Error: Job ID required. Example: gtcloud get job-123");
-                process.exit(1);
-            }
-
-            const job = await api.getJob(jobId);
-            console.log(JSON.stringify(job, null, 2));
             break;
         }
 
         case "stop": {
             const jobId = args[1];
-
-            if (!jobId) {
-                console.error("Error: Job ID required. Example: gtcloud stop job-123");
-                process.exit(1);
-            }
 
             try {
                 const result = await api.stopJob(jobId);
@@ -93,10 +111,10 @@ async function main() {
                 console.log("\n========== STOP JOB SUCCESS ==========\n");
                 console.log(`Job ID: ${jobId}`);
                 console.log(`HTTP Status: ${result.StatusCode}`);
-                console.log("Status: STOPPED");
-                console.log(`Message: ${result.Message || "Job stopped successfully."}`);
+                console.log("Status: SUCCESS");
                 console.log("Error: NO");
                 console.log(`Error Type: ${result.ErrorType || "NONE"}`);
+                console.log(`Message: ${result.Message || "Job stopped successfully."}`);
                 console.log("\n======================================\n");
 
             } catch (error) {
@@ -108,24 +126,19 @@ async function main() {
                 console.error(`Job ID: ${jobId}`);
 
                 try {
-                    const response: {
-                        StatusCode?: number;
-                        IsSuccess?: boolean;
-                        IsError?: boolean;
-                        Message?: string;
-                        ErrorType?: string;
-                    } = JSON.parse(errorMessage);
+                    const response = JSON.parse(errorMessage);
 
-                    console.error(`HTTP Status: ${response.StatusCode ?? "UNKNOWN"}`);
-                    console.error(`Status: FAILED`);
-                    console.error(`Error: YES`);
+                    console.error(`HTTP Status: ${response.StatusCode ?? 0}`);
+                    console.error("Status: FAILED");
+                    console.error("Error: YES");
                     console.error(`Error Type: ${response.ErrorType || "UNKNOWN"}`);
                     console.error(`Message: ${response.Message || "Unable to stop job."}`);
 
                 } catch {
-                    console.error("HTTP Status: UNKNOWN");
+                    console.error("HTTP Status: 0");
                     console.error("Status: FAILED");
                     console.error("Error: YES");
+                    console.error("Error Type: UNKNOWN");
                     console.error(`Message: ${errorMessage}`);
                 }
 
@@ -135,31 +148,34 @@ async function main() {
 
             break;
         }
-
         case "submit": {
             const filePath = args[1];
 
-            if (!filePath) {
-                console.error("Error: Manifest file required. Example: gtcloud submit job.json");
-                process.exit(1);
-            }
-
-            const absoluteManifestPath = path.resolve(filePath);
-            const manifestDirectory = path.dirname(absoluteManifestPath);
-
-            const rawData = fs.readFileSync(absoluteManifestPath, "utf-8");
-            const jobSpec = JSON.parse(rawData);
-
-            jobSpec.app.codePath = path.resolve(
-                manifestDirectory,
-                jobSpec.app.codePath
-            );
-
             try {
+                const absoluteManifestPath = path.resolve(filePath);
+                const manifestDirectory = path.dirname(absoluteManifestPath);
+
+                const rawData = fs.readFileSync(absoluteManifestPath, "utf-8");
+                const jobSpec = JSON.parse(rawData);
+
+                jobSpec.app.codePath = path.resolve(
+                    manifestDirectory,
+                    jobSpec.app.codePath
+                );
+
                 const createdJob = await api.submitJob(jobSpec) as SubmitJobResponse;
 
                 if (createdJob.IsError) {
-                    throw new Error(JSON.stringify(createdJob));
+                    console.error("\n========== SUBMIT JOB FAILED ==========\n");
+                    console.error(`HTTP Status: ${createdJob.StatusCode}`);
+                    console.error("Status: FAILED");
+                    console.error("Error: YES");
+                    console.error(`Error Type: ${createdJob.ErrorType}`);
+                    console.error(`Message: ${createdJob.Message}`);
+                    console.error("\n=======================================\n");
+
+                    process.exitCode = 1;
+                    break;
                 }
 
                 console.log("\n========== SUBMIT JOB SUCCESS ==========\n");
@@ -171,34 +187,26 @@ async function main() {
                 console.log("\n========================================\n");
 
             } catch (error) {
+                const errorMessage = error instanceof Error
+                    ? error.message
+                    : String(error);
+
                 console.error("\n========== SUBMIT JOB FAILED ==========\n");
-
-                const errorMessage =
-                    error instanceof Error ? error.message : String(error);
-
-                try {
-                    const response = JSON.parse(errorMessage);
-
-                    console.error(`HTTP Status: ${response.StatusCode ?? "UNKNOWN"}`);
-                    console.error(`Error Type: ${response.ErrorType || "UNKNOWN"}`);
-                    console.error(`Message: ${response.Message || errorMessage}`);
-                } catch {
-                    console.error(errorMessage);
-                }
-
+                console.error("HTTP Status: 0");
+                console.error("Status: FAILED");
+                console.error("Error: YES");
+                console.error("Error Type: UNKNOWN");
+                console.error(`Message: ${errorMessage}`);
                 console.error("\n=======================================\n");
+
                 process.exitCode = 1;
             }
 
             break;
         }
+
         case "resources": {
             const jobId = args[1];
-
-            if (!jobId) {
-                console.error("Error: Job ID required. Example: gtcloud resources job-123");
-                process.exit(1);
-            }
 
             try {
                 const resources = await api.getJobResource(jobId);
@@ -210,12 +218,14 @@ async function main() {
                 console.log("\n========== JOB RESOURCES SUCCESS ==========\n");
                 console.log(`Job ID: ${jobId}`);
                 console.log(`HTTP Status: ${resources.StatusCode}`);
+                console.log("Status: SUCCESS");
                 console.log(`CPU Used: ${resources.CpuUsed}`);
                 console.log(`Memory Used: ${resources.MemoryUsed}`);
                 console.log(`Max CPU: ${resources.CpuMax}`);
                 console.log(`Max Memory: ${resources.MemoryMax}`);
                 console.log("Error: NO");
                 console.log(`Error Type: ${resources.ErrorType || "NONE"}`);
+                console.log("Message: Job resources retrieved successfully.");
                 console.log("\n============================================\n");
 
             } catch (error) {
@@ -227,23 +237,19 @@ async function main() {
                 console.error(`Job ID: ${jobId}`);
 
                 try {
-                    const response: {
-                        StatusCode?: number;
-                        IsError?: boolean;
-                        Message?: string;
-                        ErrorType?: string;
-                    } = JSON.parse(errorMessage);
+                    const response = JSON.parse(errorMessage);
 
-                    console.error(`HTTP Status: ${response.StatusCode ?? "UNKNOWN"}`);
+                    console.error(`HTTP Status: ${response.StatusCode ?? 0}`);
+                    console.error("Status: FAILED");
                     console.error("Error: YES");
                     console.error(`Error Type: ${response.ErrorType || "UNKNOWN"}`);
-                    console.error(
-                        `Message: ${response.Message || "Unable to retrieve job resources."}`
-                    );
+                    console.error(`Message: ${response.Message || "Unable to retrieve job resources."}`);
 
                 } catch {
-                    console.error("HTTP Status: UNKNOWN");
+                    console.error("HTTP Status: 0");
+                    console.error("Status: FAILED");
                     console.error("Error: YES");
+                    console.error("Error Type: UNKNOWN");
                     console.error(`Message: ${errorMessage}`);
                 }
 
@@ -255,91 +261,95 @@ async function main() {
         }
 
         case "logs": {
-                const jobId = args[1];
+            const jobId = args[1];
 
-                if (!jobId) {
-                    console.error("Error: Job ID required. Example: gtcloud logs job-123");
-                    process.exit(1);
-                }
+            try {
+                const result = await api.getJobLogs(jobId);
 
-                try {
-                    const result = await api.getJobLogs(jobId);
-
-                    if (result.IsError) {
-                        console.error("\n========== GET JOB LOGS FAILED ==========\n");
-                        console.error(`Job ID: ${jobId}`);
-                        console.error(`HTTP Status: ${result.StatusCode}`);
-                        console.error(`Error Type: ${result.ErrorType || "UNKNOWN"}`);
-                        console.error(`Message: ${result.Message || "Unable to retrieve job logs."}`);
-
-                        if (result.Stdout) {
-                            console.error(`Stdout:\n${result.Stdout}`);
-                        }
-
-                        if (result.Stderr) {
-                            console.error(`Stderr:\n${result.Stderr}`);
-                        }
-
-                        console.error("\n=========================================\n");
-                        process.exitCode = 1;
-                        break;
-                    }
-
-                    console.log("\n========== GET JOB LOGS SUCCESS ==========\n");
-                    console.log(`Job ID: ${jobId}`);
-                    console.log(`HTTP Status: ${result.StatusCode}`);
-                    console.log(`Message: ${result.Message}`);
-
-                    console.log("\n---------- STDOUT ----------");
-                    console.log(result.Stdout || "No stdout available.");
-
-                    console.log("\n---------- STDERR ----------");
-                    console.log(result.Stderr || "No stderr available.");
-
-                    console.log("\n==========================================\n");
-
-                } catch (error) {
-                    const errorMessage = error instanceof Error
-                        ? error.message
-                        : String(error);
-
+                if (result.IsError) {
                     console.error("\n========== GET JOB LOGS FAILED ==========\n");
                     console.error(`Job ID: ${jobId}`);
+                    console.error(`HTTP Status: ${result.StatusCode}`);
+                    console.error("Status: FAILED");
+                    console.error("Error: YES");
+                    console.error(`Error Type: ${result.ErrorType || "UNKNOWN"}`);
+                    console.error(`Message: ${result.Message || "Unable to retrieve job logs."}`);
 
-                    const statusStart = errorMessage.lastIndexOf(" (");
-                    const statusEnd = errorMessage.indexOf("): ", statusStart);
+                    if (result.Stdout) {
+                        console.error(`Stdout:\n${result.Stdout}`);
+                    }
 
-                    if (statusStart !== -1 && statusEnd !== -1) {
-                        const responseBody = errorMessage.substring(statusEnd + 3);
+                    if (result.Stderr) {
+                        console.error(`Stderr:\n${result.Stderr}`);
+                    }
 
-                        try {
-                            const response: {
-                                StatusCode?: number;
-                                Message?: string;
-                                ErrorType?: string;
-                                Stdout?: string;
-                                Stderr?: string;
-                            } = JSON.parse(responseBody);
+                    console.error("\n=========================================\n");
+                    process.exitCode = 1;
+                    break;
+                }
 
-                            console.error(`HTTP Status: ${response.StatusCode ?? errorMessage.substring(statusStart + 2, statusEnd)}`);
-                            console.error(`Error Type: ${response.ErrorType || "UNKNOWN"}`);
-                            console.error(`Message: ${response.Message || "Unable to retrieve job logs."}`);
+                console.log("\n========== GET JOB LOGS SUCCESS ==========\n");
+                console.log(`Job ID: ${jobId}`);
+                console.log(`HTTP Status: ${result.StatusCode}`);
+                console.log("Status: SUCCESS");
+                console.log("Error: NO");
+                console.log(`Error Type: ${result.ErrorType || "NONE"}`);
+                console.log(`Message: ${result.Message || "Job logs retrieved successfully."}`);
 
-                            if (response.Stdout) {
-                                console.error(`Stdout:\n${response.Stdout}`);
-                            }
+                console.log("\n---------- STDOUT ----------");
+                console.log(result.Stdout || "No stdout available.");
 
-                            if (response.Stderr) {
-                                console.error(`Stderr:\n${response.Stderr}`);
-                            }
+                console.log("\n---------- STDERR ----------");
+                console.log(result.Stderr || "No stderr available.");
 
-                        } catch {
-                            console.error(`Message: ${errorMessage}`);
+                console.log("\n==========================================\n");
+
+            } catch (error) {
+                const errorMessage = error instanceof Error
+                    ? error.message
+                    : String(error);
+
+                console.error("\n========== GET JOB LOGS FAILED ==========\n");
+                console.error(`Job ID: ${jobId}`);
+
+                const statusStart = errorMessage.lastIndexOf(" (");
+                const statusEnd = errorMessage.indexOf("): ", statusStart);
+
+                if (statusStart !== -1 && statusEnd !== -1) {
+                    const responseBody = errorMessage.substring(statusEnd + 3);
+
+                    try {
+                        const response = JSON.parse(responseBody);
+
+                        console.error(`HTTP Status: ${response.StatusCode ?? errorMessage.substring(statusStart + 2, statusEnd)}`);
+                        console.error("Status: FAILED");
+                        console.error("Error: YES");
+                        console.error(`Error Type: ${response.ErrorType || "UNKNOWN"}`);
+                        console.error(`Message: ${response.Message || "Unable to retrieve job logs."}`);
+
+                        if (response.Stdout) {
+                            console.error(`Stdout:\n${response.Stdout}`);
                         }
 
-                    } else {
+                        if (response.Stderr) {
+                            console.error(`Stderr:\n${response.Stderr}`);
+                        }
+
+                    } catch {
+                        console.error(`HTTP Status: ${errorMessage.substring(statusStart + 2, statusEnd)}`);
+                        console.error("Status: FAILED");
+                        console.error("Error: YES");
+                        console.error("Error Type: UNKNOWN");
                         console.error(`Message: ${errorMessage}`);
                     }
+
+                } else {
+                    console.error("HTTP Status: 0");
+                    console.error("Status: FAILED");
+                    console.error("Error: YES");
+                    console.error("Error Type: UNKNOWN");
+                    console.error(`Message: ${errorMessage}`);
+                }
 
                 console.error("\n=========================================\n");
                 process.exitCode = 1;

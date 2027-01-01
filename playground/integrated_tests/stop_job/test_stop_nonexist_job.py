@@ -1,68 +1,40 @@
+import unittest
 
-import subprocess
-import sys
-import re
-from pathlib import Path
+from playground.api.app.app import App
 
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent
-CLIENT_DIR = ROOT / "client"
+class TestStopNonexistentJob(unittest.TestCase):
 
-
-def run_stop_job(job_id):
-    command = [
-        "npm",
-        "start",
-        "--",
-        "stop",
-        job_id,
-    ]
-
-    result = subprocess.run(
-        command,
-        cwd=CLIENT_DIR,
-        capture_output=True,
-        text=True,
-    )
-
-    output = result.stdout + result.stderr
-    return result, output
-
-
-def extract_status_code(output):
-    match = re.search(r"Failed to stop job \((\d+)\):", output)
-
-    if match:
-        return int(match.group(1))
-
-    return None
-
-
-def main():
-    nonexistent_job_id = "nonexistent-job-id-12345"
-
-    result, output = run_stop_job(nonexistent_job_id)
-
-    status_code = extract_status_code(output)
-
-    if result.returncode == 0:
-        print("FAILED: Expected stopping a nonexistent job to fail.")
-        sys.exit(1)
-
-    if status_code is None:
-        print("FAILED: Could not determine HTTP status code.")
-        sys.exit(1)
-
-    if status_code != 404:
-        print(
-            f"FAILED: Expected HTTP 404, but received HTTP {status_code}."
+    def setUp(self):
+        self.app = App()
+        self.assertTrue(
+            self.app.reset_system(),
+            "Failed to reset GT-Cloud."
         )
-        sys.exit(1)
 
-    print(
-        f"PASSED: Stopping nonexistent job returned HTTP {status_code}."
-    )
+    def test_stop_nonexistent_job(self):
+        nonexistent_job_id = "nonexistent-job-id-12345"
+
+        response = self.app.stop_job(nonexistent_job_id)
+
+
+        self.assertTrue(
+            response.is_error,
+            "Expected an error when stopping a nonexistent job."
+        )
+
+        self.assertFalse(
+            response.is_success,
+            "Stopping a nonexistent job should not succeed."
+        )
+
+        self.assertEqual(
+            response.status_code,
+            404,
+            f"Expected HTTP 404, received HTTP {response.status_code}. "
+            f"Message: {response.message}"
+        )
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

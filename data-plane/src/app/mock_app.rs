@@ -1,4 +1,3 @@
-
 use crate::{
     app::i_app::IApp,
     applications::{
@@ -67,6 +66,9 @@ pub enum MockResponse {
     // Get job resources failures
     CpuRetrievalFailed,
     MemoryRetrievalFailed,
+
+    // Delete all jobs failures
+    DeleteAllJobsFailed,
 }
 
 pub struct MockApp {
@@ -252,6 +254,16 @@ impl IApp for MockApp {
                 )
             }
             _ => panic!("MockResponse does not represent a get job resources outcome"),
+        }
+    }
+
+    fn reset(&self) -> Result<(), String> {
+        match self.response {
+            MockResponse::Success => Ok(()),
+            MockResponse::DeleteAllJobsFailed => {
+                Err("Mock delete all jobs failure".to_string())
+            }
+            _ => panic!("MockResponse does not represent a delete all jobs outcome"),
         }
     }
 }

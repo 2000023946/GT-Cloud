@@ -16,4 +16,5 @@ export interface ControlPlane {
     //New methods
     getJobResource(jobId: string): Promise<GetJobResourcesResponse>;
     getJobLogs(jobId: string): Promise<GetJobLogsResponse>;
+    reset(): Promise<void>;
 }

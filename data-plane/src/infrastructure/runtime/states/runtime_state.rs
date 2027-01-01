@@ -132,5 +132,9 @@ impl RuntimeState {
 
         Ok(jobs)
     }
+    pub fn delete_all_processes(&self) {
+        let mut processes = self.processes.write().unwrap();
+        processes.clear();
+    }
 }
 

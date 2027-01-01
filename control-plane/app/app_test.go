@@ -128,3 +128,47 @@ func TestStartJob_RejectsInvalidRequestWithoutTouchingInfrastructure(t *testing.
 		t.Error("expected no infrastructure calls for an invalid request")
 	}
 }
+
+func TestNew_ConstructsResetUseCase(t *testing.T) {
+	built, _ := newFixture()
+
+	a, ok := built.(*app)
+	if !ok {
+		t.Fatalf("expected New to return *app, got %T", built)
+	}
+
+	if a.reset == nil {
+		t.Fatal("expected reset use case to be constructed")
+	}
+}
+
+func TestReset_DelegatesToCleanUseCase(t *testing.T) {
+	a, fx := newFixture()
+
+	err := a.Reset()
+
+	if err != nil {
+		t.Fatalf("expected nil error, got %v", err)
+	}
+
+	if fx.dataPlane.DeleteAllJobsMethod.CallCount != 1 {
+		t.Errorf(
+			"expected DataPlane.DeleteAllJobs called once, got %d",
+			fx.dataPlane.DeleteAllJobsMethod.CallCount,
+		)
+	}
+
+	if fx.codeRepo.DeleteAllCodeFilesMethod.CallCount != 1 {
+		t.Errorf(
+			"expected CodeRepository.DeleteAllCodeFiles called once, got %d",
+			fx.codeRepo.DeleteAllCodeFilesMethod.CallCount,
+		)
+	}
+
+	if fx.serviceRepo.DeleteAllMethod.CallCount != 1 {
+		t.Errorf(
+			"expected ServiceRepository.DeleteAll called once, got %d",
+			fx.serviceRepo.DeleteAllMethod.CallCount,
+		)
+	}
+}

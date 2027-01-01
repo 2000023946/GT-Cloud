@@ -20,4 +20,7 @@ pub trait ICodeRepository {
         &self,
         path: String,
     ) -> Result<(), CodeRepositoryError>;
+    fn delete_all(
+        &self
+    ) -> Result<(), CodeRepositoryError>;
 }

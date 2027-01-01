@@ -23,4 +23,5 @@ pub trait ResourceManager {
     fn start(&self, job: &Job, pid: u32) -> Result<(), ResourceManagerError>;
 
     fn stop(&self, job_id: String) -> Result<(), ResourceManagerError>;
+    fn delete_all_jobs(&self) -> Result<(), ResourceManagerError>;
 }

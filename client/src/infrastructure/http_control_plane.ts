@@ -8,6 +8,7 @@ import { GetJobLogsResponse, HttpGetJobLogs } from "./http_get_job_logs.js";
 import { GetJobResourcesResponse, HttpGetJobResources } from "./http_get_job_resources.js";
 import { HttpStopJob, StopJobResponse } from "./http_stop_job.js";
 import { HttpSubmitJob, SubmitJobResponse } from "./http_submit_job.js";
+import { HttpClean } from "./http_clean.js";
 
 export class HttpControlPlane implements ControlPlane {
     private readonly baseUrl: string;
@@ -16,6 +17,7 @@ export class HttpControlPlane implements ControlPlane {
     private readonly getJobsController: HttpGetJobs;
     private readonly getJobLogsController: HttpGetJobLogs;
     private readonly getJobResourcesController: HttpGetJobResources;
+    private readonly resetController: HttpClean; // Placeholder for the reset controller
 
     constructor(baseUrl: string = process.env.GTCLOUD_API_URL || "http://localhost:8080") {
         this.baseUrl = baseUrl;
@@ -24,6 +26,7 @@ export class HttpControlPlane implements ControlPlane {
         this.getJobsController = new HttpGetJobs(baseUrl);
         this.getJobLogsController = new HttpGetJobLogs(baseUrl);
         this.getJobResourcesController = new HttpGetJobResources(baseUrl);
+        this.resetController = new HttpClean(baseUrl);
     }
 
     async submitJob(job: Job, file: CodeFile): Promise<SubmitJobResponse> {
@@ -50,6 +53,10 @@ export class HttpControlPlane implements ControlPlane {
 
     async getJobLogs(jobId: string): Promise<GetJobLogsResponse> {
         return await this.getJobLogsController.getJobLogs(jobId);
+    }
+
+    async reset(): Promise<void> {
+        await this.resetController.clean();
     }
 }
 

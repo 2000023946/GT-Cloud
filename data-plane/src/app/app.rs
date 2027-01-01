@@ -1,4 +1,4 @@
-use crate::{app::i_app::IApp, bootstrap::bootstrap_app::BootstrapApp};
+use crate::{app::i_app::IApp, bootstrap::bootstrap_app::BootstrapApp, ports::{i_code_repository::ICodeRepository, resource_manager::ResourceManager, runtime::Runtime}};
 
 pub struct App {
     pub bootstrap: BootstrapApp
@@ -34,4 +34,12 @@ impl IApp for App {
     ) -> crate::applications::get_job_resources::get_job_resources_response::GetJobResourcesResponse {
         self.bootstrap.use_cases().get_job_resources_use_case.execute(request)
     }
+    
+    fn reset(&self) -> Result<(), String> {
+        self.bootstrap.infrastructure().runtime.delete_all_jobs();
+        self.bootstrap.infrastructure().resource_manager.delete_all_jobs();
+        self.bootstrap.infrastructure().code_repository.delete_all();
+        Ok(())
+    }
+    
 }

@@ -15,7 +15,7 @@ use crate::{infrastructure::{
 }, ports::i_working_directory_manager::IWorkingDirectoryManager};
 
 pub struct BootstrapInfrastructure {
-    runtime: Arc<
+    pub runtime: Arc<
         RuntimeFacade<
             WorkingDirectoryManager<RealFileSystem>,
             LinuxProcessSpawner,
@@ -23,17 +23,17 @@ pub struct BootstrapInfrastructure {
         >,
     >,
 
-    resource_manager: Arc<
+    pub resource_manager: Arc<
         ResourceManagerFacade<
             LinuxCgroupOsAdapter<RealFileSystem>,
             ResourcePathManager,
         >,
     >,
 
-    code_repository: Arc<CodeRepository<RealFileSystem>>,
-    logs_reader: Arc<LogsReader<RealFileSystem>>,
-    working_directory_manager: Arc<WorkingDirectoryManager<RealFileSystem>>,
-    resource_reader: Arc<ResourceReader<RealFileSystem>>,
+    pub code_repository: Arc<CodeRepository<RealFileSystem>>,
+    pub logs_reader: Arc<LogsReader<RealFileSystem>>,
+    pub working_directory_manager: Arc<WorkingDirectoryManager<RealFileSystem>>,
+    pub resource_reader: Arc<ResourceReader<RealFileSystem>>,
 }
 
 impl BootstrapInfrastructure {

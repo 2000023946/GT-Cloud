@@ -69,6 +69,8 @@ services:
     networks:
       - gt-cloud
 
+  
+
 networks:
   gt-cloud:
     driver: bridge
