@@ -1,39 +1,11 @@
 services:
   control-plane-test:
-    image: golang:1.26
+    build:
+      context: ./control-plane
+      dockerfile: Dockerfile.cicd
+    image: gt-cloud-control-plane-test
     container_name: gt-cloud-control-plane-test
-    working_dir: /workspace/control-plane
-    volumes:
-      - ./control-plane:/workspace/control-plane
-    networks:
-      - gt-cloud
     restart: "no"
-    command:
-      - sh
-      - -c
-      - |
-        set -eu
-
-        echo "Building Control Plane..."
-        go build ./...
-
-        echo "Running Control Plane tests..."
-        go test -race -coverprofile=coverage.out ./...
-
-        COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print substr($3, 1, length($3)-1)}')
-
-        echo ""
-        echo "======================================"
-        echo "Control Plane Coverage: ${COVERAGE}%"
-        echo "Required Coverage:      95%"
-        echo "======================================"
-
-        if awk "BEGIN {exit !(${COVERAGE} < 95)}"; then
-          echo "ERROR: Control Plane coverage is below 95%."
-          exit 1
-        fi
-
-        echo "Control Plane tests passed. Coverage requirement satisfied."
 
   data-plane-test:
     build:
@@ -42,59 +14,12 @@ services:
     image: gt-cloud-runtime-cicd
     container_name: gt-cloud-data-plane-test
     privileged: true
-    networks:
-      - gt-cloud
     restart: "no"
 
   client-test:
-    image: node:22
-    container_name: gt-cloud-client-test
-    working_dir: /workspace/client
-    volumes:
-      - ./client:/workspace/client
-    networks:
-      - gt-cloud
-    restart: "no"
-    command:
-      - sh
-      - -c
-      - |
-        set -eu
-
-        echo "Installing Client dependencies..."
-        npm ci
-
-        echo "Building Client..."
-        npm run build
-
-        echo "Running Client tests..."
-        npm test
-
-        echo "Client tests passed."
-
-  playground-test:
     build:
-      context: .
-      dockerfile: playground/Dockerfile
-    image: gt-cloud-playground
-    container_name: gt-cloud-playground-test
-    working_dir: /workspace/playground
-    environment:
-      GTCLOUD_API_URL: http://control-plane:8080
-      DATA_PLANE_HOST: data-plane
-      DATA_PLANE_PORT: "8080"
-      CONTROL_PLANE_HOST: control-plane
-      CONTROL_PLANE_PORT: "8080"
-    depends_on:
-      data-plane:
-        condition: service_healthy
-      control-plane:
-        condition: service_healthy
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    networks:
-      - gt-cloud
+      context: ./client
+      dockerfile: Dockerfile.cicd
+    image: gt-cloud-client-test
+    container_name: gt-cloud-client-test
     restart: "no"
-    command:
-      - python3
-      - run_integration_tests.py

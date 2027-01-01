@@ -4,9 +4,17 @@ mod tests {
 
     use super::*;
 
-    use crate::{bootstrap::bootstrap_use_case::BootstrapUseCase, infrastructure::{
-        code_repository::mock_code_repository::MockCodeRepository, logs_reader::mock_logs_reader::MockLogsReader, resource_manager::mock::mock_resource_manager::MockResourceManager, resource_reader::mock_resource_reader::MockResourceReader, runtime::mock::mock_runtime::MockRuntime, working_directory_manager::mock_working_directory_manager::MockWorkingDirectoryManager,
-    }};
+    use crate::{
+        bootstrap::bootstrap_use_case::BootstrapUseCase,
+        infrastructure::{
+            code_repository::mock_code_repository::MockCodeRepository,
+            logs_reader::mock_logs_reader::MockLogsReader,
+            resource_manager::mock::mock_resource_manager::MockResourceManager,
+            resource_reader::mock_resource_reader::MockResourceReader,
+            runtime::mock::mock_runtime::MockRuntime,
+            working_directory_manager::mock_working_directory_manager::MockWorkingDirectoryManager,
+        },
+    };
 
     type TestBootstrap = BootstrapUseCase<
         MockResourceManager,
@@ -37,6 +45,7 @@ mod tests {
         let _ = &bootstrap.get_jobs_use_case;
         let _ = &bootstrap.get_job_logs_use_case;
         let _ = &bootstrap.get_job_resources_use_case;
+        let _ = &bootstrap.clean_use_case;
     }
 
     #[test]
@@ -52,6 +61,11 @@ mod tests {
             &bootstrap.start_job_use_case.runtime_manager,
             &bootstrap.get_jobs_use_case.runtime,
         ));
+
+        assert!(Arc::ptr_eq(
+            &bootstrap.start_job_use_case.runtime_manager,
+            &bootstrap.clean_use_case.runtime,
+        ));
     }
 
     #[test]
@@ -62,6 +76,11 @@ mod tests {
             &bootstrap.start_job_use_case.resource_manager,
             &bootstrap.stop_job_use_case.resource_manager,
         ));
+
+        assert!(Arc::ptr_eq(
+            &bootstrap.start_job_use_case.resource_manager,
+            &bootstrap.clean_use_case.resource_manager,
+        ));
     }
 
     #[test]
@@ -71,6 +90,11 @@ mod tests {
         assert!(Arc::ptr_eq(
             &bootstrap.start_job_use_case.code_repository,
             &bootstrap.stop_job_use_case.code_repo,
+        ));
+
+        assert!(Arc::ptr_eq(
+            &bootstrap.start_job_use_case.code_repository,
+            &bootstrap.clean_use_case.code_repository,
         ));
     }
 

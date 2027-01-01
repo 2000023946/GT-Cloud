@@ -1,0 +1,14 @@
+FROM node:20-alpine
+
+RUN apk add --no-cache python3 py3-pip docker-cli bash
+
+RUN python3 -m pip install --no-cache-dir --break-system-packages requests
+
+WORKDIR /workspace
+
+COPY . ./playground
+
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/workspace
+
+CMD ["python3", "-m", "unittest", "discover", "-s", "/workspace/playground/integrated_tests", "-p", "test_*.py", "-v"]

@@ -78,3 +78,11 @@ func (s *ServiceRepository) UpdateWithDataPlane(data_plane_jobs []service.Servic
 	s.mu.Unlock()
 	return s.GetAll()
 }
+
+func (s *ServiceRepository) DeleteAll() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	clear(s.storage)
+	return nil
+}

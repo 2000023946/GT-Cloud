@@ -14,6 +14,8 @@ type MockServiceRepository struct {
 
 	DeleteMethod mock_method.MockMethod[string, struct{}]
 
+	DeleteAllMethod mock_method.MockMethod[struct{}, struct{}]
+
 	UpdateMethod mock_method.MockMethod[[]service.Service, []service.Service]
 }
 
@@ -32,6 +34,11 @@ func (m *MockServiceRepository) GetAll() ([]service.Service, error) {
 
 func (m *MockServiceRepository) Delete(id string) error {
 	_, err := m.DeleteMethod.Execute(id)
+	return err
+}
+
+func (m *MockServiceRepository) DeleteAll() error {
+	_, err := m.DeleteAllMethod.Execute(struct{}{})
 	return err
 }
 

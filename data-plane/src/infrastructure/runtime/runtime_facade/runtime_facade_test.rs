@@ -68,4 +68,39 @@ mod tests {
 
         println!("Job cleaned up");
     }
+
+    // #[test]
+    // fn test_delete_all_jobs_succeeds() {
+    //     let facade = RuntimeFacade::new(
+    //         WorkingDirectoryManager::new(RealFileSystem),
+    //         LinuxProcessSpawner::new(),
+    //         LinuxStopRuntimeOsAdapter::new(),
+    //     );
+
+    //     let result = facade.delete_all_jobs();
+
+    //     assert!(result.is_ok());
+    //     assert!(facade.get_jobs().unwrap().is_empty());
+    // }
+
+    // #[test]
+    // fn test_delete_all_jobs_removes_all_processes() {
+    //     let facade = RuntimeFacade::new(
+    //         WorkingDirectoryManager::new(RealFileSystem),
+    //         LinuxProcessSpawner::new(),
+    //         LinuxStopRuntimeOsAdapter::new(),
+    //     );
+
+    //     let job = create_test_job();
+
+    //     facade.configure(&job).expect("Configuration failed");
+    //     facade.start(&job).expect("Starting job failed");
+
+    //     assert_eq!(facade.get_jobs().unwrap().len(), 1);
+
+    //     let result = facade.delete_all_jobs();
+
+    //     assert!(result.is_ok());
+    //     assert!(facade.get_jobs().unwrap().is_empty());
+    // }
 }

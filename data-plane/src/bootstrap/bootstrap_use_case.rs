@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::{applications::{get_job_logs::get_job_logs_use_case::GetJobLogsUseCase, get_job_resources::get_job_resources_use_case::GetJobResourcesUseCase, get_jobs::get_jobs_use_case::GetJobsUseCase, start_job::start_job_use_case::StartJobUseCase, stop_job::stop_job_use_case::StopJobUseCase}, ports::{i_code_repository::ICodeRepository, i_logs_reader::ILogsReader, i_resource_reader::IResourceReader, i_working_directory_manager::IWorkingDirectoryManager, resource_manager::ResourceManager, runtime::Runtime}};
+use crate::{applications::{clean::clean_use_case::CleanUseCase, get_job_logs::get_job_logs_use_case::GetJobLogsUseCase, get_job_resources::get_job_resources_use_case::GetJobResourcesUseCase, get_jobs::get_jobs_use_case::GetJobsUseCase, start_job::start_job_use_case::StartJobUseCase, stop_job::stop_job_use_case::StopJobUseCase}, ports::{i_code_repository::ICodeRepository, i_logs_reader::ILogsReader, i_resource_reader::IResourceReader, i_working_directory_manager::IWorkingDirectoryManager, resource_manager::ResourceManager, runtime::Runtime}};
 
 pub struct BootstrapUseCase<
     RM: ResourceManager, 
@@ -15,7 +15,8 @@ pub struct BootstrapUseCase<
     pub stop_job_use_case: StopJobUseCase<R, RM, C, W>,
     pub get_jobs_use_case: GetJobsUseCase<R>,
     pub get_job_logs_use_case: GetJobLogsUseCase<L, W>,
-    pub get_job_resources_use_case: GetJobResourcesUseCase<RR>
+    pub get_job_resources_use_case: GetJobResourcesUseCase<RR>,
+    pub clean_use_case: CleanUseCase<C, RM, R>,
 }
 
 impl<
@@ -55,12 +56,18 @@ impl<
         let get_job_resources_use_case = GetJobResourcesUseCase{
             resource_reader: Arc::clone(&resource_reader)
         };
+        let clean_use_case = CleanUseCase::new(
+            Arc::clone(&code_repository),
+            Arc::clone(&resource_manager),
+            Arc::clone(&runtime_manager)
+        );
         Self {
             start_job_use_case, 
             stop_job_use_case, 
             get_job_logs_use_case, 
             get_job_resources_use_case, 
-            get_jobs_use_case
+            get_jobs_use_case,
+            clean_use_case
         }
     }
 }

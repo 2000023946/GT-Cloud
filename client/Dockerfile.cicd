@@ -1,0 +1,11 @@
+FROM node:22
+
+WORKDIR /workspace
+
+COPY package.json package-lock.json ./
+
+RUN npm ci
+
+COPY . .
+
+CMD ["sh", "-c", "set -eu && echo 'Building Client...' && npm run build && echo 'Running Client tests...' && npm test && echo 'Client tests passed.'"]

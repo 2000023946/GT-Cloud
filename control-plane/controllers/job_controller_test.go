@@ -132,4 +132,24 @@ func TestJobController(t *testing.T) {
 				mockApp.GetJobResourcesMock.CallCount, mockApp.GetJobResourcesMock.Inputs)
 		}
 	})
+
+	t.Run("Clean delegates to clean_controller", func(t *testing.T) {
+		mockApp := &app.MockApp{}
+		controller := NewJobController(mockApp)
+
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE /reset", controller.Clean)
+
+		req := httptest.NewRequest(http.MethodDelete, "/reset", nil)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
+		}
+
+		if !mockApp.CleanMock.Called || mockApp.CleanMock.CallCount != 1 {
+			t.Errorf("expected Reset called once, got count=%d", mockApp.CleanMock.CallCount)
+		}
+	})
 }

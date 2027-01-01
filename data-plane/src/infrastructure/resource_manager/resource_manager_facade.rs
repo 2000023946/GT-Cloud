@@ -27,6 +27,7 @@ pub struct ResourceManagerFacade<O: CgroupOsAdapter, P: IResourcePathManager> {
     configure: ConfigureResources<P>,
     start: StartResources<O>,
     stop: StopResources<O>,
+
 }
 
 impl<F: IFileSystem + Clone>
@@ -109,5 +110,17 @@ impl<O: CgroupOsAdapter> ResourceManager for ResourceManagerFacade<O, ResourcePa
         self.stop
             .stop(&mut state, job_id)
             .map_err(ResourceManagerError::StopFailed)
+    }
+    
+    fn delete_all_jobs(&self) -> Result<(), ResourceManagerError> {
+        self.state
+            .lock()
+            .map_err(|e| ResourceManagerError::StateLockPoisoned(e.to_string()))?
+            .allocations
+            .clear();
+        self.start.os_adapter
+            .remove_all_cgroups();
+
+        Ok(())
     }
 }

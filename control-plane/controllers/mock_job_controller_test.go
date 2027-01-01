@@ -80,3 +80,19 @@ func TestMockJobController_GetJobResources(t *testing.T) {
 		t.Errorf("expected input (rec, req), got %+v", m.GetJobResourcesMock.Inputs[0])
 	}
 }
+
+func TestMockJobController_Clean(t *testing.T) {
+	m := &MockJobController{}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodDelete, "/reset", nil)
+
+	m.Clean(rec, req)
+
+	if !m.CleanMock.Called || m.CleanMock.CallCount != 1 {
+		t.Fatalf("expected CleanMock called once, got count=%d", m.CleanMock.CallCount)
+	}
+
+	if m.CleanMock.Inputs[0].W != rec || m.CleanMock.Inputs[0].R != req {
+		t.Errorf("expected input (rec, req), got %+v", m.CleanMock.Inputs[0])
+	}
+}

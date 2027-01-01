@@ -17,6 +17,7 @@ type MockJobController struct {
 	GetJobsMock         mock_method.MockMethod[HTTPHandlerInput, struct{}]
 	GetJobLogsMock      mock_method.MockMethod[HTTPHandlerInput, struct{}]
 	GetJobResourcesMock mock_method.MockMethod[HTTPHandlerInput, struct{}]
+	CleanMock           mock_method.MockMethod[HTTPHandlerInput, struct{}]
 }
 
 // Compile-time check ensuring MockJobController implements IJobController
@@ -39,4 +40,7 @@ func (m *MockJobController) GetJobLogs(w http.ResponseWriter, r *http.Request) {
 
 func (m *MockJobController) GetJobResources(w http.ResponseWriter, r *http.Request) {
 	_, _ = m.GetJobResourcesMock.Execute(HTTPHandlerInput{W: w, R: r})
+}
+func (m *MockJobController) Clean(w http.ResponseWriter, r *http.Request) {
+	_, _ = m.CleanMock.Execute(HTTPHandlerInput{W: w, R: r})
 }

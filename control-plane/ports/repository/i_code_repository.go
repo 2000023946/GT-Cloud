@@ -9,4 +9,6 @@ type ICodeRepository interface {
 	Save(codeFile application.IFile) (string, error)
 	// delete the file path
 	Delete(path string) error
+	// delete all code files
+	DeleteAllCodeFiles() error
 }

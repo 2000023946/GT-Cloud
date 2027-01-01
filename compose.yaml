@@ -56,8 +56,8 @@ services:
 
   frontend:
     build:
-      context: ./client
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: client/Dockerfile
     image: gt-cloud-frontend
     container_name: gt-cloud-frontend
     environment:
@@ -65,12 +65,11 @@ services:
     depends_on:
       control-plane:
         condition: service_healthy
-    volumes:
-      - ./playground:/workspace/playground:ro
-    working_dir: /app
-    command: ["tail", "-f", "/dev/null"]
+    command: ["sh", "-c", "tail -f /dev/null"]
     networks:
       - gt-cloud
+
+  
 
 networks:
   gt-cloud:

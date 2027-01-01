@@ -1,4 +1,4 @@
-use crate::ports::{i_cgroups_os_adapter::{CgroupOsAdapter, CgroupOsError}, i_file_system::{FileSystemError, IFileSystem}};
+use crate::{domain::globals::globals::GT_CLOUD_CGROUP, ports::{i_cgroups_os_adapter::{CgroupOsAdapter, CgroupOsError}, i_file_system::{FileSystemError, IFileSystem}}};
 
 
 
@@ -49,5 +49,9 @@ impl<F: IFileSystem> CgroupOsAdapter for LinuxCgroupOsAdapter<F> {
         self.file_system
             .remove_directory(path)
             .map_err(CgroupOsError::DirectoryRemovalFailed)
+    }
+    
+    fn remove_all_cgroups(&self) -> Result<(), CgroupOsError> {
+        Ok(())
     }
 }

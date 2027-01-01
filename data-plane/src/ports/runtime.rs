@@ -24,4 +24,5 @@ pub trait Runtime {
     fn stop(&self, job_id: String) -> Result<(), RuntimeError>;
     fn cleanup(&self, job_id: String) -> Result<(), String>;
     fn get_jobs(&self) -> Result<Vec<String>, String>;
+    fn delete_all_jobs(&self) -> Result<(), String>;
 }

@@ -1,144 +1,92 @@
-
-import json
-import re
-import subprocess
-import sys
-import tempfile
-import os
 import time
-import urllib.request
-from pathlib import Path
+import unittest
+
+from playground.api.app.app import App
 
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent
-CLIENT_DIR = ROOT / "client"
+class TestStartJobDataPlaneDown(unittest.TestCase):
 
-DATA_PLANE_CONTAINER = "gt-cloud-data-plane"
-CONTROL_PLANE_CONTAINER = "gt-cloud-control-plane"
-CODE_DIRECTORY = "./code_storage"
-DATA_PLANE_PORT = 8000
+    def setUp(self):
+        self.app = App()
 
+    def wait_for_data_plane(self, timeout_seconds=300):
+        start_time = time.time()
+        container_name = self.app.get_data_plane_container_name()
 
-def run_submit_job(job):
-    with tempfile.TemporaryDirectory() as directory:
-        manifest = Path(directory) / "job.json"
-        manifest.write_text(json.dumps(job))
+        while time.time() - start_time < timeout_seconds:
+            if self.app.is_container_running(container_name):
+                return True
 
-        result = subprocess.run(
-            ["npm", "start", "--", "submit", str(manifest)],
-            cwd=CLIENT_DIR,
-            capture_output=True,
-            text=True,
-        )
+            time.sleep(2)
 
-    output = result.stdout + result.stderr
-    return result, output
+        return False
 
+    def test_start_job_when_data_plane_is_down(self):
+        control_plane = self.app.get_control_plane_container_name()
+        data_plane = self.app.get_data_plane_container_name()
 
-def extract_status_code(output):
-    match = re.search(r"Failed to submit job \((\d+)\):", output)
+        workload_name = "data_plane_down_test"
 
-    if match:
-        return int(match.group(1))
-
-    return None
-
-
-def count_stored_code_files():
-    # The control plane stores each submission as code_storage/<uuid>/<file>.
-    result = subprocess.run(
-        [
-            "docker", "exec", CONTROL_PLANE_CONTAINER,
-            "sh", "-c", f"find {CODE_DIRECTORY} -type f 2>/dev/null | wc -l",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-
-    return int(result.stdout.strip())
-
-
-def set_data_plane_running(running):
-    action = "start" if running else "stop"
-
-    subprocess.run(
-        ["docker", action, DATA_PLANE_CONTAINER],
-        capture_output=True,
-        check=True,
-    )
-
-
-def wait_for_data_plane(timeout_seconds=300):
-    # The data plane compiles on container start, so it is not ready right away.
-    deadline = time.time() + timeout_seconds
-
-    while time.time() < deadline:
-        try:
-            data_plane_host = os.getenv("DATA_PLANE_HOST", "localhost")
-            data_plane_port = int(os.getenv("DATA_PLANE_PORT", "8000"))
-            url = f"http://{data_plane_host}:{data_plane_port}/jobs"
-            with urllib.request.urlopen(url, timeout=2) as response:
-                if response.status == 200:
-                    return
-        except OSError:
-            pass
-
-        time.sleep(2)
-
-    raise RuntimeError("Data plane did not come back after the test.")
-
-
-def main():
-    stored_before = count_stored_code_files()
-    set_data_plane_running(False)
-
-    try:
-        with tempfile.TemporaryDirectory() as directory:
-            code_file = Path(directory) / "hello.py"
-            code_file.write_text("print('hello')\n")
-
-            job = {
+        job_spec = {
+            "id": "data-plane-down",
+            "app": {
                 "id": "data-plane-down",
-                "app": {
-                    "id": "data-plane-down",
-                    "codePath": str(code_file),
-                    "command": "python3 hello.py",
-                },
-                "resources": {"cpu": 1, "memory": 128},
-            }
+                "codePath": "hello.py",
+                "command": "python3 hello.py",
+            },
+            "resources": {
+                "cpu": 1,
+                "memory": 128,
+            },
+        }
 
-            result, output = run_submit_job(job)
-
-        stored_after = count_stored_code_files()
-
-    finally:
-        set_data_plane_running(True)
-        wait_for_data_plane()
-
-    status_code = extract_status_code(output)
-
-    if result.returncode == 0:
-        print("FAILED: Expected submitting while the data plane is down to fail.")
-        sys.exit(1)
-
-    if status_code != 500:
-        print(f"FAILED: Expected HTTP 500, but received HTTP {status_code}.")
-        sys.exit(1)
-
-    if "DATA_PLANE_FAILED" not in output:
-        print("FAILED: Expected error type DATA_PLANE_FAILED.")
-        sys.exit(1)
-
-    if stored_after != stored_before:
-        print(
-            "FAILED: Expected the saved code to be rolled back, "
-            f"but stored files went from {stored_before} to {stored_after}."
+        workload_created = self.app.create_workload(
+            workload_name,
+            job_spec,
+            "print('hello')\n",
         )
-        sys.exit(1)
 
-    print(f"PASSED: Data plane down returned HTTP {status_code} and left no stored code.")
+        self.assertTrue(workload_created, "Failed to create workload.")
+
+        try:
+            # Stop Data Plane.
+            stopped = self.app.stop_container(data_plane)
+            self.assertTrue(stopped, "Failed to stop Data Plane.")
+
+            self.assertFalse(
+                self.app.is_container_running(data_plane),
+                "Expected Data Plane to be stopped."
+            )
+
+            # Submit job while Data Plane is unavailable.
+            response = self.app.submit_job(
+                f"/app/workloads/{workload_name}/job.json"
+            )
+
+
+            self.assertTrue(response.is_error)
+            self.assertEqual(response.status_code, 500)
+            self.assertEqual(response.error_type, "DATA_PLANE_FAILED")
+
+            # Verify rollback left no stored code files.
+            stored_after = self.app.count_stored_code_files(control_plane)
+
+            self.assertEqual(
+                stored_after,
+                0,
+                "Failed submission left orphaned code in storage."
+            )
+
+        finally:
+            # Always restart Data Plane.
+            started = self.app.start_container(data_plane)
+            self.assertTrue(started, "Failed to restart Data Plane.")
+
+            self.assertTrue(
+                self.wait_for_data_plane(),
+                "Data Plane did not restart successfully."
+            )
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

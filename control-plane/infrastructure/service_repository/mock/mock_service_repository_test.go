@@ -178,6 +178,41 @@ func TestMockServiceRepository_DeleteError(t *testing.T) {
 	}
 }
 
+func TestMockServiceRepository_DeleteAll(t *testing.T) {
+	mock := &MockServiceRepository{}
+
+	err := mock.DeleteAll()
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if !mock.DeleteAllMethod.Called {
+		t.Fatal("expected DeleteAllMethod to be called")
+	}
+
+	if mock.DeleteAllMethod.CallCount != 1 {
+		t.Fatalf("expected 1 call, got %d", mock.DeleteAllMethod.CallCount)
+	}
+
+	if len(mock.DeleteAllMethod.Inputs) != 1 {
+		t.Fatalf("expected 1 input, got %d", len(mock.DeleteAllMethod.Inputs))
+	}
+}
+
+func TestMockServiceRepository_DeleteAllError(t *testing.T) {
+	expectedErr := errors.New("delete all failed")
+
+	mock := &MockServiceRepository{}
+	mock.DeleteAllMethod.Err = expectedErr
+
+	err := mock.DeleteAll()
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected error %v, got %v", expectedErr, err)
+	}
+}
+
 func TestMockServiceRepository_UpdateWithDataPlane(t *testing.T) {
 	jobs := []service.Service{
 		{},

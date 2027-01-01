@@ -18,6 +18,10 @@ func TestNewServiceRepository(t *testing.T) {
 	if repository.storage == nil {
 		t.Fatal("expected initialized storage map")
 	}
+
+	if len(repository.storage) != 0 {
+		t.Fatalf("expected empty storage, got %d services", len(repository.storage))
+	}
 }
 
 func TestServiceRepository_Create(t *testing.T) {
@@ -37,18 +41,17 @@ func TestServiceRepository_Create(t *testing.T) {
 		t.Fatalf("expected service to exist: %v", err)
 	}
 
-	if storedService.ID != newService.ID || storedService.Name != newService.Name {
+	if storedService != newService {
 		t.Errorf("expected %+v, got %+v", newService, storedService)
 	}
 
-	// Creating an existing ID overwrites the previous service.
 	updatedService := service.Service{
 		ID:   "service-1",
 		Name: "updated-service",
 	}
 
 	if err := repository.Create(updatedService); err != nil {
-		t.Fatalf("expected no error, got: %v", err)
+		t.Fatalf("expected no error when overwriting service: %v", err)
 	}
 
 	storedService, err = repository.Get("service-1")
@@ -56,8 +59,17 @@ func TestServiceRepository_Create(t *testing.T) {
 		t.Fatalf("failed to retrieve updated service: %v", err)
 	}
 
-	if storedService.ID != updatedService.ID || storedService.Name != updatedService.Name {
+	if storedService != updatedService {
 		t.Errorf("expected %+v, got %+v", updatedService, storedService)
+	}
+
+	allServices, err := repository.GetAll()
+	if err != nil {
+		t.Fatalf("failed to retrieve services: %v", err)
+	}
+
+	if len(allServices) != 1 {
+		t.Errorf("expected 1 service after overwrite, got %d", len(allServices))
 	}
 }
 
@@ -80,7 +92,7 @@ func TestServiceRepository_Get(t *testing.T) {
 			t.Fatalf("expected no error, got: %v", err)
 		}
 
-		if result.ID != newService.ID || result.Name != newService.Name {
+		if result != newService {
 			t.Errorf("expected %+v, got %+v", newService, result)
 		}
 	})
@@ -92,24 +104,24 @@ func TestServiceRepository_Get(t *testing.T) {
 			t.Fatal("expected error when service does not exist")
 		}
 
-		if result.ID != "" || result.Name != "" {
+		if result != (service.Service{}) {
 			t.Errorf("expected empty service, got %+v", result)
 		}
 	})
 }
 
 func TestServiceRepository_GetAll(t *testing.T) {
-	repository := NewServiceRepository()
-
 	t.Run("populated repository", func(t *testing.T) {
+		repository := NewServiceRepository()
+
 		expectedServices := []service.Service{
 			{ID: "service-1", Name: "web-server"},
 			{ID: "service-2", Name: "database"},
 			{ID: "service-3", Name: "cache"},
 		}
 
-		for _, s := range expectedServices {
-			if err := repository.Create(s); err != nil {
+		for _, newService := range expectedServices {
+			if err := repository.Create(newService); err != nil {
 				t.Fatalf("failed to create service: %v", err)
 			}
 		}
@@ -125,27 +137,29 @@ func TestServiceRepository_GetAll(t *testing.T) {
 		}
 
 		expected := make(map[string]service.Service)
-		for _, s := range expectedServices {
-			expected[s.ID] = s
+
+		for _, newService := range expectedServices {
+			expected[newService.ID] = newService
 		}
 
 		for _, actual := range result {
 			expectedService, exists := expected[actual.ID]
+
 			if !exists {
 				t.Errorf("unexpected service ID: %s", actual.ID)
 				continue
 			}
 
-			if actual.ID != expectedService.ID || actual.Name != expectedService.Name {
+			if actual != expectedService {
 				t.Errorf("expected %+v, got %+v", expectedService, actual)
 			}
 		}
 	})
 
 	t.Run("empty repository", func(t *testing.T) {
-		emptyRepository := NewServiceRepository()
+		repository := NewServiceRepository()
 
-		result, err := emptyRepository.GetAll()
+		result, err := repository.GetAll()
 		if err != nil {
 			t.Fatalf("expected no error, got: %v", err)
 		}
@@ -157,18 +171,18 @@ func TestServiceRepository_GetAll(t *testing.T) {
 }
 
 func TestServiceRepository_Delete(t *testing.T) {
-	repository := NewServiceRepository()
-
-	newService := service.Service{
-		ID:   "service-1",
-		Name: "test-service",
-	}
-
-	if err := repository.Create(newService); err != nil {
-		t.Fatalf("failed to create service: %v", err)
-	}
-
 	t.Run("service exists", func(t *testing.T) {
+		repository := NewServiceRepository()
+
+		newService := service.Service{
+			ID:   "service-1",
+			Name: "test-service",
+		}
+
+		if err := repository.Create(newService); err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+
 		if err := repository.Delete("service-1"); err != nil {
 			t.Fatalf("expected no error, got: %v", err)
 		}
@@ -177,9 +191,20 @@ func TestServiceRepository_Delete(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error when retrieving deleted service")
 		}
+
+		result, err := repository.GetAll()
+		if err != nil {
+			t.Fatalf("failed to retrieve services: %v", err)
+		}
+
+		if len(result) != 0 {
+			t.Errorf("expected empty repository, got %d services", len(result))
+		}
 	})
 
 	t.Run("service does not exist", func(t *testing.T) {
+		repository := NewServiceRepository()
+
 		err := repository.Delete("missing-service")
 
 		if err == nil {
@@ -198,8 +223,8 @@ func TestServiceRepository_UpdateWithDataPlane(t *testing.T) {
 			{ID: "service-3", Name: "cache"},
 		}
 
-		for _, s := range controlPlaneServices {
-			if err := repository.Create(s); err != nil {
+		for _, newService := range controlPlaneServices {
+			if err := repository.Create(newService); err != nil {
 				t.Fatalf("failed to create service: %v", err)
 			}
 		}
@@ -239,8 +264,8 @@ func TestServiceRepository_UpdateWithDataPlane(t *testing.T) {
 			{ID: "service-2"},
 		}
 
-		for _, s := range services {
-			if err := repository.Create(s); err != nil {
+		for _, newService := range services {
+			if err := repository.Create(newService); err != nil {
 				t.Fatalf("failed to create service: %v", err)
 			}
 		}
@@ -263,8 +288,8 @@ func TestServiceRepository_UpdateWithDataPlane(t *testing.T) {
 			{ID: "service-2"},
 		}
 
-		for _, s := range services {
-			if err := repository.Create(s); err != nil {
+		for _, newService := range services {
+			if err := repository.Create(newService); err != nil {
 				t.Fatalf("failed to create service: %v", err)
 			}
 		}
@@ -297,6 +322,59 @@ func TestServiceRepository_UpdateWithDataPlane(t *testing.T) {
 	})
 }
 
+func TestServiceRepository_DeleteAll(t *testing.T) {
+	repository := NewServiceRepository()
+
+	services := []service.Service{
+		{ID: "service-1", Name: "web"},
+		{ID: "service-2", Name: "database"},
+		{ID: "service-3", Name: "cache"},
+	}
+
+	for _, newService := range services {
+		if err := repository.Create(newService); err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+	}
+
+	if err := repository.DeleteAll(); err != nil {
+		t.Fatalf("expected DeleteAll to succeed, got: %v", err)
+	}
+
+	result, err := repository.GetAll()
+	if err != nil {
+		t.Fatalf("failed to retrieve services: %v", err)
+	}
+
+	if len(result) != 0 {
+		t.Errorf("expected empty repository, got %d services", len(result))
+	}
+
+	// DeleteAll should also succeed when the repository is already empty.
+	if err := repository.DeleteAll(); err != nil {
+		t.Fatalf("expected DeleteAll to succeed on empty repository, got: %v", err)
+	}
+
+	// Verify the repository remains usable after clearing.
+	newService := service.Service{
+		ID:   "service-4",
+		Name: "new-service",
+	}
+
+	if err := repository.Create(newService); err != nil {
+		t.Fatalf("failed to create service after DeleteAll: %v", err)
+	}
+
+	storedService, err := repository.Get("service-4")
+	if err != nil {
+		t.Fatalf("failed to retrieve service after DeleteAll: %v", err)
+	}
+
+	if storedService != newService {
+		t.Errorf("expected %+v, got %+v", newService, storedService)
+	}
+}
+
 func TestServiceRepository_ConcurrentOperations(t *testing.T) {
 	repository := NewServiceRepository()
 
@@ -326,7 +404,6 @@ func TestServiceRepository_ConcurrentOperations(t *testing.T) {
 
 	wg.Wait()
 
-	// Verify all services were created.
 	allServices, err := repository.GetAll()
 	if err != nil {
 		t.Fatalf("failed to retrieve services: %v", err)
@@ -336,8 +413,7 @@ func TestServiceRepository_ConcurrentOperations(t *testing.T) {
 		t.Fatalf("expected %d services, got %d", serviceCount, len(allServices))
 	}
 
-	// Use the complete Data Plane snapshot for every reconciliation.
-	// This ensures concurrent updates have a consistent expected result.
+	// Phase 2: Concurrent reads and reconciliation.
 	dataPlaneSnapshot := make([]service.Service, serviceCount)
 
 	for i := 0; i < serviceCount; i++ {
@@ -346,7 +422,6 @@ func TestServiceRepository_ConcurrentOperations(t *testing.T) {
 		}
 	}
 
-	// Phase 2: Concurrent reads and reconciliation.
 	for i := 0; i < readerCount; i++ {
 		wg.Add(1)
 
@@ -363,10 +438,10 @@ func TestServiceRepository_ConcurrentOperations(t *testing.T) {
 				if len(services) != serviceCount {
 					t.Errorf("expected %d services, got %d",
 						serviceCount, len(services))
+					return
 				}
 
-				_, err = repository.Get("service-1")
-				if err != nil {
+				if _, err := repository.Get("service-1"); err != nil {
 					t.Errorf("Get failed: %v", err)
 					return
 				}
@@ -395,7 +470,6 @@ func TestServiceRepository_ConcurrentOperations(t *testing.T) {
 
 	wg.Wait()
 
-	// Verify the repository still contains the complete snapshot.
 	allServices, err = repository.GetAll()
 	if err != nil {
 		t.Fatalf("failed to retrieve services: %v", err)
@@ -422,7 +496,6 @@ func TestServiceRepository_ConcurrentOperations(t *testing.T) {
 
 	wg.Wait()
 
-	// Verify final repository state.
 	allServices, err = repository.GetAll()
 	if err != nil {
 		t.Fatalf("failed to retrieve final repository state: %v", err)

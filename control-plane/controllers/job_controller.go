@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.gatech.edu/mabucar3/GT-Cloud/control-plane/app"
+	clean_controller "github.gatech.edu/mabucar3/GT-Cloud/control-plane/controllers/clean"
 	get_job_logs_controller "github.gatech.edu/mabucar3/GT-Cloud/control-plane/controllers/get_job_logs"
 	get_job_resources_controller "github.gatech.edu/mabucar3/GT-Cloud/control-plane/controllers/get_job_resources"
 	get_jobs_controller "github.gatech.edu/mabucar3/GT-Cloud/control-plane/controllers/get_jobs"
@@ -37,4 +38,8 @@ func (c *JobController) GetJobLogs(w http.ResponseWriter, r *http.Request) {
 
 func (c *JobController) GetJobResources(w http.ResponseWriter, r *http.Request) {
 	get_job_resources_controller.GetJobResourcesController(c.app, w, r)
+}
+
+func (c *JobController) Clean(w http.ResponseWriter, r *http.Request) {
+	clean_controller.CleanController(c.app, w, r)
 }

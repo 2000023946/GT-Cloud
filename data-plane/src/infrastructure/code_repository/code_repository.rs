@@ -70,4 +70,18 @@ impl<T: IFileSystem> ICodeRepository for CodeRepository<T> {
             .remove_directory_all(&path)
             .map_err(CodeRepositoryError::FileDeletionFailed)
     }
+    
+    fn delete_all(&self) -> Result<(), CodeRepositoryError> {
+        let working_directory =
+            crate::domain::globals::globals::WORKING_DIRECTORY_ROOT;
+
+        println!(
+            "[CodeRepository] Deleting all job code from: {}",
+            working_directory
+        );
+
+        self.file_system
+            .remove_directory_all(working_directory)
+            .map_err(CodeRepositoryError::FileDeletionFailed)
+    }
 }

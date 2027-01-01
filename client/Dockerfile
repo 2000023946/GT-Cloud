@@ -2,11 +2,12 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+COPY client/package.json client/package-lock.json ./
 RUN npm ci
 
-COPY . .
+COPY client/ .
 RUN npm run build
+
 
 ENV GTCLOUD_API_URL=http://control-plane:8080
 

@@ -13,6 +13,7 @@ type DataPlane struct {
 	getJobResources *getJobResources
 	getAllJobs      *getAllJobs
 	deleteJob       *deleteJob
+	deleteAllJobs   *DeleteAllJobs
 }
 
 func New(
@@ -29,6 +30,7 @@ func New(
 		getJobResources: newGetJobResources(client),
 		getAllJobs:      newGetAllJobs(client),
 		deleteJob:       newDeleteJob(client),
+		deleteAllJobs:   newDeleteAllJobs(client),
 	}
 }
 
@@ -50,4 +52,8 @@ func (d *DataPlane) GetAllJobs() ([]service.Service, error) {
 
 func (d *DataPlane) DeleteJob(jobID string) error {
 	return d.deleteJob.execute(jobID)
+}
+
+func (d *DataPlane) DeleteAllJobs() error {
+	return d.deleteAllJobs.execute()
 }

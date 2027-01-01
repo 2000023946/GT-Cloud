@@ -44,5 +44,6 @@ export function start(): API {
         stopJobService,
         getJobResourceService,
         getJobLogsService,
+        controlPlane
     );
 }

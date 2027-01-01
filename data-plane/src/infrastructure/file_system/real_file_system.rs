@@ -1,7 +1,7 @@
-
 use std::{fs, io};
 
 use crate::ports::i_file_system::{FileSystemError, IFileSystem};
+
 #[derive(Clone)]
 pub struct RealFileSystem;
 
@@ -18,22 +18,9 @@ impl RealFileSystem {
             io::ErrorKind::InvalidInput => FileSystemError::InvalidPath,
             io::ErrorKind::StorageFull => FileSystemError::DiskFull,
             io::ErrorKind::DirectoryNotEmpty => FileSystemError::DirectoryNotEmpty,
-            _ => {
-                #[cfg(target_os = "macos")]
-                if error.raw_os_error() == Some(66) {
-                    return FileSystemError::DirectoryNotEmpty;
-                }
-
-                #[cfg(target_os = "linux")]
-                if error.raw_os_error() == Some(39) {
-                    return FileSystemError::DirectoryNotEmpty;
-                }
-
-                FileSystemError::Other(error.to_string())
-            }
+            _ => FileSystemError::Other(error.to_string()),
         }
     }
-
 }
 
 impl IFileSystem for RealFileSystem {
@@ -51,7 +38,6 @@ impl IFileSystem for RealFileSystem {
             .ok_or(FileSystemError::InvalidPath)?;
 
         fs::create_dir_all(parent).map_err(Self::map_error)?;
-
         fs::write(path, contents).map_err(Self::map_error)
     }
 

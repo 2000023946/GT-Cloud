@@ -9,7 +9,9 @@ use crate::ports::{
 pub struct MockCodeRepository {
     pub fail_create: bool,
     pub fail_delete: bool,
+    pub fail_delete_all: bool,
     pub deleted_paths: RefCell<Vec<String>>,
+    pub delete_all_called: RefCell<bool>,
 }
 
 impl MockCodeRepository {
@@ -43,6 +45,20 @@ impl ICodeRepository for MockCodeRepository {
             return Err(CodeRepositoryError::FileDeletionFailed(
                 FileSystemError::Other(
                     "Mock file deletion failure".to_string(),
+                ),
+            ));
+        }
+
+        Ok(())
+    }
+
+    fn delete_all(&self) -> Result<(), CodeRepositoryError> {
+        *self.delete_all_called.borrow_mut() = true;
+
+        if self.fail_delete_all {
+            return Err(CodeRepositoryError::FileDeletionFailed(
+                FileSystemError::Other(
+                    "Mock delete all failure".to_string(),
                 ),
             ));
         }

@@ -49,6 +49,10 @@ func TestNewDataPlane(t *testing.T) {
 	if dataPlane.deleteJob == nil {
 		t.Error("expected deleteJob to be initialized")
 	}
+
+	if dataPlane.deleteAllJobs == nil {
+		t.Error("expected deleteAllJobs to be initialized")
+	}
 }
 
 func TestDataPlaneStartJob(t *testing.T) {
@@ -208,6 +212,44 @@ func TestDataPlaneDeleteJob(t *testing.T) {
 	}
 }
 
+func TestDataPlaneDeleteAllJobs(t *testing.T) {
+	httpAdapter := &http_adapter.MockHttpAdapter{}
+	httpAdapter.DeleteMethod.ReturnValue = application.HttpResponse{
+		StatusCode: 200,
+	}
+
+	dataPlane := New(
+		"http://localhost:8000",
+		&json_adapter.MockJsonAdapter{},
+		httpAdapter,
+		&disk_manager.MockDiskManager{},
+	)
+
+	err := dataPlane.DeleteAllJobs()
+
+	if err != nil {
+		t.Fatalf("expected no error, got: %v", err)
+	}
+
+	if !httpAdapter.DeleteMethod.Called {
+		t.Fatal("expected HTTP Delete to be called")
+	}
+
+	if httpAdapter.DeleteMethod.CallCount != 1 {
+		t.Errorf("expected HTTP Delete to be called once, got %d", httpAdapter.DeleteMethod.CallCount)
+	}
+
+	if len(httpAdapter.DeleteMethod.Inputs) != 1 {
+		t.Fatalf("expected one HTTP Delete input, got %d", len(httpAdapter.DeleteMethod.Inputs))
+	}
+
+	expectedURL := "http://localhost:8000/reset"
+
+	if httpAdapter.DeleteMethod.Inputs[0] != expectedURL {
+		t.Errorf("expected URL %s, got %v", expectedURL, httpAdapter.DeleteMethod.Inputs[0])
+	}
+}
+
 func TestDataPlanePropagatesErrors(t *testing.T) {
 	t.Run("StartJob", func(t *testing.T) {
 		httpAdapter := &http_adapter.MockHttpAdapter{}
@@ -299,6 +341,24 @@ func TestDataPlanePropagatesErrors(t *testing.T) {
 
 		if err == nil {
 			t.Fatal("expected DeleteJob error")
+		}
+	})
+
+	t.Run("DeleteAllJobs", func(t *testing.T) {
+		httpAdapter := &http_adapter.MockHttpAdapter{}
+		httpAdapter.DeleteMethod.Err = errors.New("connection refused")
+
+		dataPlane := New(
+			"http://localhost:8000",
+			&json_adapter.MockJsonAdapter{},
+			httpAdapter,
+			&disk_manager.MockDiskManager{},
+		)
+
+		err := dataPlane.DeleteAllJobs()
+
+		if err == nil {
+			t.Fatal("expected DeleteAllJobs error")
 		}
 	})
 }

@@ -173,3 +173,52 @@ fn test_get_job_resources() {
 
     assert!(!response.is_error, "{}", response.message);
 }
+
+#[test]
+fn test_reset() {
+    let app = App::new();
+
+    let response = app.reset();
+
+    assert!(response.is_ok());
+}
+
+#[test]
+fn test_reset_removes_all_jobs() {
+    let app = App::new();
+
+    for job_id in ["reset-job-1", "reset-job-2", "reset-job-3"] {
+        let request = StartJobRequest::new(
+            job_id.to_string(),
+            "Reset Test Job".to_string(),
+            1.0,
+            512.0,
+            format!("/tmp/{}", job_id),
+            b"echo hello".to_vec(),
+            "echo hello".to_string(),
+            vec![],
+        )
+        .unwrap();
+
+        let response = app.start_job(request);
+        assert!(!response.is_error, "{}", response.message);
+    }
+
+    let before_reset = app.get_jobs();
+
+    assert!(!before_reset.is_error);
+    assert_eq!(before_reset.jobs.len(), 3);
+
+    let reset_response = app.reset();
+
+    assert!(reset_response.is_ok());
+
+    let after_reset = app.get_jobs();
+
+    assert!(!after_reset.is_error);
+    assert!(
+        after_reset.jobs.is_empty(),
+        "Expected no jobs after reset, found: {:?}",
+        after_reset.jobs
+    );
+}

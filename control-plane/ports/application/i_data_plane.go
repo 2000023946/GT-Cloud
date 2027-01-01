@@ -27,4 +27,5 @@ type IDataPlane interface {
 	GetJobResources(jobId string) (resource.Resource, error)
 	DeleteJob(jobId string) error
 	GetAllJobs() ([]service.Service, error)
+	DeleteAllJobs() error
 }

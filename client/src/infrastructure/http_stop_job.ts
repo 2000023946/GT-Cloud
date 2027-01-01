@@ -1,3 +1,10 @@
+export interface StopJobResponse {
+    StatusCode: number;
+    IsSuccess: boolean;
+    IsError: boolean;
+    Message: string;
+    ErrorType: string;
+}
 
 export class HttpStopJob {
     private readonly baseUrl: string;
@@ -8,38 +15,39 @@ export class HttpStopJob {
         this.baseUrl = baseUrl;
     }
 
-    async stopJob(jobId: string): Promise<void> {
-        console.log("\n========== HTTP STOP JOB ==========");
-
+    async stopJob(jobId: string): Promise<StopJobResponse> {
         const url = `${this.baseUrl}/jobs/${encodeURIComponent(jobId)}`;
-
-        console.log("[HttpStopJob] URL:", url);
-        console.log("[HttpStopJob] Method: DELETE");
-        console.log("[HttpStopJob] Job ID:", jobId);
-
-        console.log("\n[HttpStopJob] Sending request...");
 
         const response = await fetch(url, {
             method: "DELETE",
         });
 
-        console.log("\n[HttpStopJob] Response received:");
-        console.log("Status:", response.status);
-        console.log("Status text:", response.statusText);
-
         const responseBody = await response.text();
 
-        console.log("\n[HttpStopJob] Response body:");
-        console.log(responseBody || "(empty response body)");
-
-        console.log("====================================\n");
-
         if (!response.ok) {
+            let result: Partial<StopJobResponse> = {};
+
+            try {
+                result = JSON.parse(responseBody);
+            } catch {
+                // Response body was not valid JSON.
+            }
+
             throw new Error(
-                `Failed to stop job (${response.status}): ${
-                    responseBody || response.statusText
-                }`
+                JSON.stringify({
+                    StatusCode: response.status,
+                    IsSuccess: false,
+                    IsError: true,
+                    Message: result.Message || responseBody || response.statusText,
+                    ErrorType: result.ErrorType || "UNKNOWN",
+                })
             );
         }
+
+        const result = JSON.parse(responseBody) as StopJobResponse;
+
+        result.StatusCode = response.status;
+
+        return result;
     }
 }

@@ -31,6 +31,10 @@ func TestMockCodeRepository_Save(t *testing.T) {
 		t.Fatalf("expected 1 call, got %d", mock.SaveMethod.CallCount)
 	}
 
+	if len(mock.SaveMethod.Inputs) != 1 {
+		t.Fatalf("expected 1 input, got %d", len(mock.SaveMethod.Inputs))
+	}
+
 	if mock.SaveMethod.Inputs[0] != codeFile {
 		t.Fatal("expected input code file to be recorded")
 	}
@@ -99,6 +103,10 @@ func TestMockCodeRepository_Delete(t *testing.T) {
 		t.Fatalf("expected 1 call, got %d", mock.DeleteMethod.CallCount)
 	}
 
+	if len(mock.DeleteMethod.Inputs) != 1 {
+		t.Fatalf("expected 1 input, got %d", len(mock.DeleteMethod.Inputs))
+	}
+
 	if mock.DeleteMethod.Inputs[0] != "job/test-id/main.go" {
 		t.Fatalf("unexpected deleted path: %s", mock.DeleteMethod.Inputs[0])
 	}
@@ -133,6 +141,61 @@ func TestMockCodeRepository_DeleteCallback(t *testing.T) {
 	}
 
 	err := mock.Delete("job/test-id/main.go")
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected error %v, got %v", expectedErr, err)
+	}
+}
+
+func TestMockCodeRepository_DeleteAllCodeFiles(t *testing.T) {
+	mock := &MockCodeRepository{}
+
+	err := mock.DeleteAllCodeFiles()
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if !mock.DeleteAllCodeFilesMethod.Called {
+		t.Fatal("expected DeleteAllCodeFilesMethod to be called")
+	}
+
+	if mock.DeleteAllCodeFilesMethod.CallCount != 1 {
+		t.Fatalf("expected 1 call, got %d", mock.DeleteAllCodeFilesMethod.CallCount)
+	}
+
+	if len(mock.DeleteAllCodeFilesMethod.Inputs) != 1 {
+		t.Fatalf("expected 1 input, got %d", len(mock.DeleteAllCodeFilesMethod.Inputs))
+	}
+}
+
+func TestMockCodeRepository_DeleteAllCodeFilesError(t *testing.T) {
+	expectedErr := errors.New("delete all failed")
+
+	mock := &MockCodeRepository{}
+	mock.DeleteAllCodeFilesMethod.Err = expectedErr
+
+	err := mock.DeleteAllCodeFiles()
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected error %v, got %v", expectedErr, err)
+	}
+
+	if !mock.DeleteAllCodeFilesMethod.Called {
+		t.Fatal("expected DeleteAllCodeFilesMethod to be called")
+	}
+}
+
+func TestMockCodeRepository_DeleteAllCodeFilesCallback(t *testing.T) {
+	mock := &MockCodeRepository{}
+
+	expectedErr := errors.New("callback failed")
+
+	mock.DeleteAllCodeFilesMethod.Callback = func(_ struct{}) (struct{}, error) {
+		return struct{}{}, expectedErr
+	}
+
+	err := mock.DeleteAllCodeFiles()
 
 	if !errors.Is(err, expectedErr) {
 		t.Fatalf("expected error %v, got %v", expectedErr, err)

@@ -95,4 +95,14 @@ impl<
     fn get_jobs(&self) -> Result<Vec<String>, String> {
         self.runtime_state.get_all_process()
     }
+    
+    fn delete_all_jobs(&self) -> Result<(), String> {
+        for pid in self.runtime_state.get_all_process()? {
+            let _ = self.stop(pid.clone());
+            let _ = self.cleanup(pid);
+        }
+        self.runtime_state
+            .delete_all_processes();
+        Ok(())
+    }
 }

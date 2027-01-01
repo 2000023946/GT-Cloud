@@ -118,3 +118,37 @@ func TestMockApp_GetJobResources(t *testing.T) {
 		t.Errorf("expected response %+v, got %+v", expectedResp, resp)
 	}
 }
+
+func TestMockApp_Reset(t *testing.T) {
+	m := &MockApp{}
+
+	err := m.Reset()
+
+	if err != nil {
+		t.Fatalf("expected nil error, got %v", err)
+	}
+
+	if !m.CleanMock.Called || m.CleanMock.CallCount != 1 {
+		t.Fatalf("expected CleanMock called once, got count=%d", m.CleanMock.CallCount)
+	}
+
+	if len(m.CleanMock.Inputs) != 1 || m.CleanMock.Inputs[0] != (struct{}{}) {
+		t.Errorf("expected empty struct input, got %+v", m.CleanMock.Inputs)
+	}
+}
+
+func TestMockApp_ResetReturnsError(t *testing.T) {
+	m := &MockApp{}
+	expectedErr := errors.New("clean failed")
+	m.CleanMock.Err = expectedErr
+
+	err := m.Reset()
+
+	if !errors.Is(err, expectedErr) {
+		t.Errorf("expected error %v, got %v", expectedErr, err)
+	}
+
+	if !m.CleanMock.Called || m.CleanMock.CallCount != 1 {
+		t.Errorf("expected CleanMock called once, got count=%d", m.CleanMock.CallCount)
+	}
+}

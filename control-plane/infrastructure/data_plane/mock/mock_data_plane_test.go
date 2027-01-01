@@ -209,3 +209,56 @@ func TestMockDataPlane_GetAllJobsError(t *testing.T) {
 		t.Fatalf("expected error %v, got %v", expectedErr, err)
 	}
 }
+
+func TestMockDataPlane_DeleteAllJobs(t *testing.T) {
+	mock := &MockDataPlane{}
+
+	err := mock.DeleteAllJobs()
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if !mock.DeleteAllJobsMethod.Called {
+		t.Fatal("expected DeleteAllJobsMethod to be called")
+	}
+
+	if mock.DeleteAllJobsMethod.CallCount != 1 {
+		t.Fatalf("expected 1 call, got %d", mock.DeleteAllJobsMethod.CallCount)
+	}
+}
+
+func TestMockDataPlane_DeleteAllJobsError(t *testing.T) {
+	expectedErr := errors.New("delete all jobs failed")
+	mock := &MockDataPlane{}
+	mock.DeleteAllJobsMethod.Err = expectedErr
+
+	err := mock.DeleteAllJobs()
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected error %v, got %v", expectedErr, err)
+	}
+
+	if !mock.DeleteAllJobsMethod.Called {
+		t.Fatal("expected DeleteAllJobsMethod to be called")
+	}
+}
+
+func TestMockDataPlane_DeleteAllJobsCallback(t *testing.T) {
+	expectedErr := errors.New("callback failed")
+	mock := &MockDataPlane{}
+
+	mock.DeleteAllJobsMethod.Callback = func(input struct{}) (struct{}, error) {
+		return struct{}{}, expectedErr
+	}
+
+	err := mock.DeleteAllJobs()
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected error %v, got %v", expectedErr, err)
+	}
+
+	if !mock.DeleteAllJobsMethod.Called {
+		t.Fatal("expected DeleteAllJobsMethod to be called")
+	}
+}

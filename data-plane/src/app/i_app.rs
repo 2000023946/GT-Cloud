@@ -12,4 +12,5 @@ pub trait IApp: Send + Sync {
         &self,
         request: GetJobResourcesRequest,
     ) -> GetJobResourcesResponse;
+    fn reset(&self) -> Result<(), String>;
 }

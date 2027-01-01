@@ -1,36 +1,46 @@
-import subprocess
-import sys
-from pathlib import Path
+
+import unittest
+
+from playground.api.app.app import App
 
 
-ROOT = Path(__file__).resolve().parents[3]
-CLIENT_DIR = ROOT / "client"
+class TestGetLogsNonexistentJob(unittest.TestCase):
+
+    def setUp(self):
+        self.app = App()
 
 
-def main():
-    nonexistent_job_id = "nonexistent-job-id-12345"
-
-    result = subprocess.run(
-        ["npm", "start", "--", "logs", nonexistent_job_id],
-        cwd=CLIENT_DIR,
-        capture_output=True,
-        text=True,
-    )
-
-    output = result.stdout + result.stderr
+        self.assertTrue(
+            self.app.reset_system(),
+            "Failed to reset GT-Cloud.",
+        )
 
 
-    if result.returncode == 0:
-        print("FAILED: Expected getting logs for a nonexistent job to fail.")
-        sys.exit(1)
+    def test_get_logs_nonexistent_job(self):
 
-    if "404" not in output:
-        print("FAILED: Expected HTTP 404 in CLI output.")
-        sys.exit(1)
+        nonexistent_job_id = "nonexistent-job-id-12345"
 
-    print("\n========== TEST RESULT ==========")
-    print("PASSED: Nonexistent job returned HTTP 404.")
+        response = self.app.get_job_logs(nonexistent_job_id)
+
+
+        self.assertTrue(
+            response.is_error,
+            "Expected an error when retrieving logs for a nonexistent job."
+        )
+
+        self.assertEqual(
+            response.status_code,
+            404,
+            f"Expected HTTP 404, received {response.status_code}."
+        )
+
+        self.assertEqual(
+            response.error_type,
+            "JOB_NOT_FOUND",
+            f"Expected JOB_NOT_FOUND, received {response.error_type}."
+        )
+
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

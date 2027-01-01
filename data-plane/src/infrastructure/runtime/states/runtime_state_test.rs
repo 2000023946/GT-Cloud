@@ -526,5 +526,48 @@ use crate::infrastructure::runtime::states::process_state::ProcessState;
         assert_eq!(jobs, vec!["job-2".to_string()]);
     }
 
+    #[test]
+fn delete_all_processes_removes_all_processes() {
+    let state = RuntimeState::new();
+
+    state.add_process("job-1".to_string(), make_process());
+    state.add_process("job-2".to_string(), make_process());
+    state.add_process("job-3".to_string(), make_process());
+
+    state.delete_all_processes();
+
+    assert_eq!(state.process_count(), 0);
+    assert!(state.get_all_process().unwrap().is_empty());
+}
+
+#[test]
+fn delete_all_processes_succeeds_when_no_processes_exist() {
+    let state = RuntimeState::new();
+
+    state.delete_all_processes();
+
+    assert_eq!(state.process_count(), 0);
+    assert!(state.get_all_process().unwrap().is_empty());
+}
+
+#[test]
+fn delete_all_processes_does_not_remove_stacks() {
+    let state = RuntimeState::new();
+
+    state.add_process("job-1".to_string(), make_process());
+    state.add_process("job-2".to_string(), make_process());
+
+    state.add_stack("job-1".to_string(), make_stack());
+    state.add_stack("job-2".to_string(), make_stack());
+
+    state.delete_all_processes();
+
+    assert_eq!(state.process_count(), 0);
+    assert_eq!(state.stack_count(), 2);
+
+    assert!(state.contains_stack("job-1"));
+    assert!(state.contains_stack("job-2"));
+}
+
 }
 

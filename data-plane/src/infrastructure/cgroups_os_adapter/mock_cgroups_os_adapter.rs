@@ -1,6 +1,7 @@
-
-
-use crate::ports::{i_cgroups_os_adapter::{CgroupOsAdapter, CgroupOsError}, i_file_system::FileSystemError};
+use crate::ports::{
+    i_cgroups_os_adapter::{CgroupOsAdapter, CgroupOsError},
+    i_file_system::FileSystemError,
+};
 
 #[derive(Default, Clone)]
 pub struct MockCgroupOsAdapter {
@@ -8,6 +9,7 @@ pub struct MockCgroupOsAdapter {
     pub fail_read_file: bool,
     pub fail_write_file: bool,
     pub fail_remove_dir: bool,
+    pub fail_remove_all_cgroups: bool,
 }
 
 impl MockCgroupOsAdapter {
@@ -51,6 +53,14 @@ impl CgroupOsAdapter for MockCgroupOsAdapter {
 
     fn remove_dir(&self, _path: &str) -> Result<(), CgroupOsError> {
         if self.fail_remove_dir {
+            return Err(CgroupOsError::DirectoryRemovalFailed(Self::error()));
+        }
+
+        Ok(())
+    }
+
+    fn remove_all_cgroups(&self) -> Result<(), CgroupOsError> {
+        if self.fail_remove_all_cgroups {
             return Err(CgroupOsError::DirectoryRemovalFailed(Self::error()));
         }
 
